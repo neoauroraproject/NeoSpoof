@@ -317,21 +317,9 @@
             <span class="hint">بین ۱ تا ۵۰۰. نرخ بالاتر تست را سریع‌تر ولی پرسروصداتر می‌کند.</span>
           </label>
           <div class="sep"></div>
-          <h3>پیش‌فرض تانل‌های جدید (سرعت و پایداری)</h3>
-          <p class="muted">این مقادیر فقط به‌عنوان <b>پیش‌فرض تانل‌های تازه</b> به کار می‌روند. هر تانل را می‌توانی جداگانه از تب «تانل‌ها ← تنظیمات خودکار این تانل» تنظیم کنی.</p>
-          <div class="grid2">
-            <label>تعداد تانل موازی
-              <input id="set-tcount" type="number" class="ltr" min="1" max="16" step="1" inputmode="numeric">
-              <span class="hint">بیشتر = موازی‌سازی و سرعت بالاتر (۱ تا ۱۶).</span>
-            </label>
-            <label>MTU
-              <input id="set-mtu" type="number" class="ltr" min="576" max="1500" step="10" inputmode="numeric">
-              <span class="hint">بار هر بسته (۵۷۶ تا ۱۵۰۰). با path MTU تنظیم کن تا تکه‌شدن کم شود.</span>
-            </label>
-            <label>پنجرهٔ ازدحام اولیه
-              <input id="set-cwnd" type="number" class="ltr" min="1" max="200" step="1" inputmode="numeric">
-              <span class="hint">بالاتر = گرم‌شدن سریع‌تر روی لینک کم‌تأخیر (۱ تا ۲۰۰).</span>
-            </label>
+          <div class="notice tip">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
+            <span>تنظیماتِ سرعت و پایداری (MTU، تعداد تونل، پنجرهٔ ازدحام) دیگر این‌جا نیست؛ حالا برای <b>هر تانل جداگانه</b> است. برو تب «تانل‌ها» → یک تانل را انتخاب کن → کارتِ «تنظیمات خودکار این تانل». ساده‌ترین کار: «بهینه‌سازی خودکار» را روشن بگذار تا پنل خودش تنظیم کند.</span>
           </div>
           <p id="probe-error" class="alert" role="alert" hidden></p>
           <div class="actions"><button class="cta" type="submit">ذخیره تنظیمات</button></div>

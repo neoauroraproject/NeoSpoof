@@ -265,6 +265,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--primary); backgr
 .okbox { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-line); border-radius: var(--radius-sm); padding: 12px 14px; }
 .notice { display: flex; gap: 10px; align-items: flex-start; border-radius: var(--radius-sm); padding: 12px 14px; background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-line); }
 .notice svg { flex: none; margin-top: 2px; }
+.notice.tip { background: var(--info-bg); color: var(--info); border-color: var(--primary-line); }
 
 /* ===== Result ===== */
 .verdict { display: grid; gap: 8px; }

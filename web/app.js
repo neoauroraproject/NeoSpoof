@@ -426,16 +426,10 @@ $("probe-form").addEventListener("submit", async (ev) => {
     const cur = await api("/api/settings");
     const saved = await api("/api/settings", { method: "POST", body: Object.assign({}, cur, {
       listen_seconds: parseInt($("set-listen").value, 10) || 0,
-      packets_per_sec: parseInt($("set-pps").value, 10) || 0,
-      tunnel_count: parseInt($("set-tcount").value, 10) || 0,
-      mtu: parseInt($("set-mtu").value, 10) || 0,
-      initial_cwnd: parseFloat($("set-cwnd").value) || 0
+      packets_per_sec: parseInt($("set-pps").value, 10) || 0
     })});
     $("set-listen").value = saved.listen_seconds;
     $("set-pps").value = saved.packets_per_sec;
-    $("set-tcount").value = saved.tunnel_count;
-    $("set-mtu").value = saved.mtu;
-    $("set-cwnd").value = saved.initial_cwnd;
     toast("تنظیمات ذخیره شد", "ok");
   } catch (err) {
     setError("probe-error", err.message);
@@ -472,9 +466,6 @@ function applyMe(me) {
   if (me.version) { $("ver").textContent = "v" + me.version; $("ver").hidden = false; }
   $("set-listen").value = me.listen_seconds;
   $("set-pps").value = me.packets_per_sec;
-  if ("tunnel_count" in me) $("set-tcount").value = me.tunnel_count;
-  if ("mtu" in me) $("set-mtu").value = me.mtu;
-  if ("initial_cwnd" in me) $("set-cwnd").value = me.initial_cwnd;
   lastLicense = me.license || null;
   const tp = $("trial-pill");
   if (lastLicense && lastLicense.trial) {
@@ -759,7 +750,7 @@ function applyFilter(view) {
 }
 
 /* ===== tunnels (per-tunnel workspace) ===== */
-const tn = { listTimer: 0, statsTimer: 0, logsTimer: 0, logsOpen: false, sel: 0, list: [], checks: {}, speeds: {}, stats: {}, spark: {}, tuneCache: {} };
+const tn = { listTimer: 0, statsTimer: 0, logsTimer: 0, logsOpen: false, sel: 0, list: [], checks: {}, speeds: {}, stats: {}, spark: {}, tuneCache: {}, sig: "" };
 const TN_STATUS = { running: "فعال", stopped: "متوقف", error: "خطا" };
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const round1 = (x) => Math.round((x || 0) * 10) / 10;
@@ -791,14 +782,26 @@ function stopTunnels() {
   clearInterval(tn.statsTimer); tn.statsTimer = 0;
   clearInterval(tn.logsTimer); tn.logsTimer = 0; tn.logsOpen = false;
 }
+function tnSig() {
+  return tn.list.map((t) => t.id + ":" + t.status + ":" + t.name + ":" + t.role + ":" + t.socks_port + ":" + (t.auto ? 1 : 0)).join("|") + "#" + tn.sel;
+}
 async function loadTunnels() {
   if (document.hidden) return;
   try {
     const d = await api("/api/tunnels");
     tn.list = d.tunnels || [];
     if (!tn.sel || !tn.list.some((t) => t.id === tn.sel)) tn.sel = tn.list.length ? tn.list[0].id : 0;
-    renderSwitcher();
-    renderWorkspace();
+    // Only rebuild the switcher + workspace when something structural actually
+    // changed — otherwise just refresh the live numbers in place. Rebuilding on
+    // every poll wiped the tune inputs and re-fetched, which made the panel blink.
+    const sig = tnSig();
+    if (sig !== tn.sig) {
+      tn.sig = sig;
+      renderSwitcher();
+      renderWorkspace();
+    } else {
+      updateLive();
+    }
     fillFwdTunnelSelect(tn.list);
     loadForwards();
   } catch (e) { /* 401/403 handled */ }
@@ -809,7 +812,7 @@ async function pollTnStats() {
 }
 
 const tnById = (id) => tn.list.find((t) => t.id === id);
-function selectTunnel(id) { tn.sel = id; renderSwitcher(); renderWorkspace(); }
+function selectTunnel(id) { tn.sel = id; tn.sig = tnSig(); renderSwitcher(); renderWorkspace(); }
 
 function renderSwitcher() {
   const bar = $("tn-switcher"), empty = $("tn-empty"), ws = $("tn-workspace");
@@ -1065,13 +1068,23 @@ async function loadTune(id) {
     if ($("tn-tune-cwnd")) $("tn-tune-cwnd").value = Math.round(t.initial_cwnd || 0) || "";
     if ($("tn-auto-on")) $("tn-auto-on").checked = !!t.auto;
     const info = $("tn-tune-info"); if (info) info.textContent = t.bdp_kb ? ("BDP ~" + fa(t.bdp_kb) + "KB") : "";
+    applyAutoState();
   } catch (e) { /* ignore */ }
+}
+// When auto-optimize is on, the panel manages MTU/tunnel-count/cwnd itself, so
+// the manual fields are disabled — making it obvious what "auto" does and
+// removing the "which value do I set?" confusion.
+function applyAutoState() {
+  const on = !!($("tn-auto-on") && $("tn-auto-on").checked);
+  ["tn-tune-mtu", "tn-tune-tc", "tn-tune-cwnd", "tn-tune-save"].forEach((id) => { const e = $(id); if (e) e.disabled = on; });
+  const info = $("tn-tune-info");
+  if (info && on) info.textContent = "در حالت خودکار، پنل این مقادیر را خودش تنظیم می‌کند.";
 }
 function wireTune(t) {
   loadTune(t.id);
   const save = $("tn-tune-save"); if (save) save.onclick = () => saveTune(t.id, false);
   const autoNow = $("tn-tune-auto"); if (autoNow) autoNow.onclick = (e) => optimizeTunnel(t.id, e.currentTarget);
-  const auto = $("tn-auto-on"); if (auto) auto.onchange = () => saveTune(t.id, true);
+  const auto = $("tn-auto-on"); if (auto) auto.onchange = () => { applyAutoState(); saveTune(t.id, true); };
 }
 async function saveTune(id, silent) {
   try {

@@ -754,14 +754,22 @@ impl TunnelManager {
     }
 
     async fn tx_control(&self, pkt: NeoPacket) -> Result<()> {
+        // Control (ACK/NACK/SYN/heartbeat) now rides the SAME spoofed UDP channel
+        // as data, not ICMP. ICMP is heavily rate-limited on many paths (notably
+        // Iranian networks); carrying ACKs on it starved the send window — the
+        // tunnel would burst the first window at line rate (the UDP data path is
+        // fast) then collapse waiting for ACKs that trickled in over throttled
+        // ICMP. Both halves decode the same NeoPacket regardless of transport, so
+        // moving control to UDP removes that dependency. (The ICMP receive path
+        // stays wired for backward compatibility but is no longer used.)
         let a   = &self.0.addr;
         let enc = pkt.encode();
-        let out = OutPacket::Icmp {
-            src_ip:  a.local_spoof,
-            dst_ip:  a.peer_real,
-            id:      a.icmp_id,
-            seq:     (pkt.seq & 0xffff) as u16,
-            payload: enc,
+        let out = OutPacket::Udp {
+            src_ip:   a.local_spoof,
+            dst_ip:   a.peer_real,
+            src_port: a.data_port,
+            dst_port: a.data_port,
+            payload:  enc,
         };
         self.0.sender.send(out).await
     }
