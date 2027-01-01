@@ -8,7 +8,7 @@ case "$(uname -m)" in
   x86_64|amd64) asset="neospoof-linux-amd64" ;;
   aarch64|arm64) asset="neospoof-linux-arm64" ;;
   *)
-    echo "این معماری پشتیبانی نمی‌شود: $(uname -m)"
+    echo "unsupported architecture: $(uname -m)"
     exit 1
     ;;
 esac
@@ -19,6 +19,6 @@ curl -fL "$url" -o "$tmp"
 install -m 0755 "$tmp" "$dest"
 rm -f "$tmp"
 
-echo "نصب شد: $dest"
-echo "برای بالا آوردن: sudo $dest"
+echo "installed: $dest"
+echo "start: sudo $dest"
 exec "$dest"

@@ -92,9 +92,9 @@
     .stack { display: grid; gap: 14px; }
     label { display: grid; gap: 6px; font-weight: 600; }
     .hint { font-weight: 400; color: var(--muted); font-size: 0.95rem; }
-    input[type="text"], input[type="password"], textarea {
+    input[type="text"], input[type="password"], input[type="number"], textarea, select {
       width: 100%; min-height: 48px; border-radius: 12px; border: 1px solid var(--line);
-      background: #0c0f14; padding: 10px 14px; font-weight: 500;
+      background: #0c0f14; padding: 10px 14px; font-weight: 500; color: var(--text);
     }
     textarea { min-height: 180px; resize: vertical; line-height: 1.5; }
     input:hover, textarea:hover { border-color: #3f3f3f; }
@@ -108,15 +108,6 @@
 
     .verdict { display: grid; gap: 6px; }
     .count { font-size: 2.75rem; line-height: 1; font-weight: 700; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
-    .demo {
-      display: grid; gap: 10px; padding: 14px; border-radius: 14px;
-      background: #0c1017; border: 1px solid var(--line);
-    }
-    .demo-kicker { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
-    .demo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .demo-grid div { display: grid; gap: 2px; justify-items: start; }
-    .demo-grid span { color: var(--muted); font-size: 0.8rem; }
-    .demo-grid strong { font-weight: 700; font-size: 1.05rem; }
     .badge {
       display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px;
       border-radius: 999px; font-weight: 700; width: fit-content;
@@ -137,6 +128,14 @@
     th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: #161b24; }
     .ltr { direction: ltr; text-align: left; font-variant-numeric: tabular-nums; }
     .search { max-width: 280px; }
+    label.check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+    label.check input { width: 20px; height: 20px; margin: 0; }
+    .entry { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .entry:first-child { border-top: 0; padding-top: 0; }
+    .entry-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .state-on { color: var(--ok); font-weight: 700; }
+    .state-off { color: var(--muted); font-weight: 700; }
+    .url { font-weight: 700; }
     @media (max-width: 640px) {
       .wrap { width: min(100% - 24px, 880px); }
       h1 { font-size: 1.45rem; }
@@ -152,19 +151,12 @@
         <span>NeoSpoof</span>
       </div>
       <h1>ورود</h1>
-      <p class="muted lead">برای دیدن پنل، نام کاربری و رمز دمو از قبل داخل فرم است.</p>
-      <div class="demo">
-        <span class="demo-kicker">ورود دمو</span>
-        <div class="demo-grid">
-          <div><span>نام کاربری</span><strong>demo</strong></div>
-          <div><span>رمز عبور</span><strong>demo</strong></div>
-        </div>
-      </div>
+      <p class="muted lead">نام کاربری admin است. رمز را از خروجی همان دستوری که پنل را بالا آورده بخوانید.</p>
       <label>نام کاربری
-        <input id="username" name="username" class="ltr" type="text" autocomplete="username" value="demo" required>
+        <input id="username" name="username" class="ltr" type="text" autocomplete="username" value="admin" required>
       </label>
       <label>رمز عبور
-        <input id="password" name="password" class="ltr" type="password" autocomplete="current-password" value="demo" required>
+        <input id="password" name="password" class="ltr" type="password" autocomplete="current-password" required>
       </label>
       <p id="login-error" class="alert" hidden></p>
       <button class="cta" type="submit">ورود</button>
@@ -182,14 +174,17 @@
           <button id="logout" class="ghost icon-btn" type="button">خروج</button>
         </div>
         <nav class="nav" aria-label="بخش‌ها">
-          <button class="tab" type="button" data-view="simple" aria-selected="true">تست ساده</button>
+          <button class="tab" type="button" data-view="locations" aria-selected="true">لوکیشن‌ها</button>
+          <button class="tab" type="button" data-view="tunnels" aria-selected="false">تونل‌ها</button>
+          <button class="tab" type="button" data-view="proxies" aria-selected="false">پروکسی‌ها</button>
+          <button class="tab" type="button" data-view="simple" aria-selected="false">تست ساده</button>
           <button class="tab" type="button" data-view="list" aria-selected="false">تست لیست</button>
           <button class="tab" type="button" data-view="password" aria-selected="false">تغییر رمز</button>
         </nav>
       </div>
     </header>
     <main class="wrap">
-      <section id="view-simple" class="stack">
+      <section id="view-simple" class="stack" hidden>
         <div class="card stack">
           <h2>تست ساده</h2>
           <p class="muted lead">وقتی مسیر عادی برقرار است، فقط آی‌پی سرور مقصد را بزنید. پنل هشت بسته با سورس <span class="ltr">192.0.2.1</span> می‌فرستد تا معلوم شود اسپوف باز است یا نه.</p>
@@ -200,9 +195,13 @@
               <button class="tab" type="button" data-role="receiver" data-group="simple" aria-pressed="false">اینجا گوش می‌دهد</button>
             </div>
           </div>
-          <label id="simple-dst-label">آی‌پی سرور مقصد
-            <input id="simple-dst" class="ltr" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="45.45.45.45">
-            <span class="hint">گیرنده را روی همان مقصد، قبل از ارسال، شروع کنید. نتیجه آنجا دیده می‌شود.</span>
+          <label id="simple-dst-label">سرور مقصد
+            <select id="simple-dst"></select>
+            <span id="simple-dst-hint" class="hint">اول در بخش لوکیشن‌ها سرور مقصد را اضافه کنید، بعد همین‌جا انتخابش کنید.</span>
+          </label>
+          <label>مهلت (ثانیه)
+            <input id="simple-timeout" class="ltr" type="number" min="15" max="1800" value="180" inputmode="numeric">
+            <span class="hint">گیرنده تا پایان این مدت گوش می‌دهد.</span>
           </label>
           <div class="actions">
             <button id="simple-start" class="cta icon-btn" type="button">شروع</button>
@@ -216,7 +215,7 @@
       <section id="view-list" class="stack" hidden>
         <div class="card stack">
           <h2>تست لیست</h2>
-          <p class="muted lead">تا ۱۰۰۰ آی‌پی را بگذارید و آی‌پی سرور مقصد را وارد کنید. پنل مقصد نشان می‌دهد کدام سورس سالم رسیده، کدام عوض شده و کدام نرسیده است.</p>
+          <p class="muted lead">لیست را بگذارید و آی‌پی سرور مقصد را وارد کنید. هر خط یک آی‌پی، یک بازه مثل 2.146.32.8-2.146.32.23، یا یک شبکه مثل 37.98.1.0/24 است. لیست حدود ده‌هزارتایی نزدیک یک دقیقه طول می‌کشد. پنل مقصد نشان می‌دهد کدام سورس سالم رسیده است.</p>
           <div>
             <p id="list-role-label">نقش این دستگاه</p>
             <div class="roles" role="group" aria-labelledby="list-role-label">
@@ -224,12 +223,17 @@
               <button class="tab" type="button" data-role="receiver" data-group="list" aria-pressed="false">اینجا گوش می‌دهد</button>
             </div>
           </div>
-          <label id="list-dst-label">آی‌پی سرور مقصد
-            <input id="list-dst" class="ltr" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="45.45.45.45">
+          <label id="list-dst-label">سرور مقصد
+            <select id="list-dst"></select>
+            <span id="list-dst-hint" class="hint">اول در بخش لوکیشن‌ها سرور مقصد را اضافه کنید، بعد همین‌جا انتخابش کنید. گیرنده را روی همان سرور، قبل از ارسال، شروع کنید.</span>
           </label>
           <label>لیست آی‌پی
-            <textarea id="list-ips" class="ltr" spellcheck="false" placeholder="192.0.2.10&#10;192.0.2.11"></textarea>
-            <span id="list-count" class="hint">۰ آی‌پی</span>
+            <textarea id="list-ips" class="ltr" spellcheck="false" placeholder="192.0.2.10&#10;2.146.32.8-2.146.32.23&#10;37.98.1.0/24"></textarea>
+            <span id="list-count" class="hint">۰ خط</span>
+          </label>
+          <label>مهلت (ثانیه)
+            <input id="list-timeout" class="ltr" type="number" min="15" max="1800" value="180" inputmode="numeric">
+            <span class="hint">برای لیست بزرگ، این عدد را کمی بیشتر از زمان ارسال بگذارید. پیش‌فرض ۱۸۰ ثانیه است.</span>
           </label>
           <div class="actions">
             <button id="list-start" class="cta" type="button">شروع</button>
@@ -239,6 +243,98 @@
           <p id="list-error" class="alert" hidden></p>
         </div>
         <section id="list-result" class="card stack" aria-live="polite"></section>
+      </section>
+
+      <section id="view-locations" class="stack">
+        <div class="card stack">
+          <h2>لوکیشن‌ها</h2>
+          <p class="muted lead">هر لوکیشن یک سرور مقصد است. بعد از تست، تونل را با آی‌پی اسپوفی که باز مانده به این مقصد وصل می‌کنید و برایش یک پروکسی با پورت جدا می‌سازید.</p>
+          <form id="location-form" class="stack">
+            <label>نام
+              <input id="location-name" type="text" autocomplete="off" required placeholder="فرانکفورت">
+            </label>
+            <label>آی‌پی واقعی سرور
+              <input id="location-ip" class="ltr" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" required placeholder="203.0.113.10">
+            </label>
+            <p id="location-error" class="alert" hidden></p>
+            <div class="actions"><button class="cta" type="submit">افزودن لوکیشن</button></div>
+          </form>
+        </div>
+        <div id="location-list" class="card stack"></div>
+      </section>
+
+      <section id="view-tunnels" class="stack" hidden>
+        <div id="core-card" class="card stack">
+          <h2>نوع هسته</h2>
+          <p class="muted lead">هسته‌ی انتقال این سرور را انتخاب کنید. هر دو سرِ تونل (سرور اول و دوم) باید هسته‌ی یکسان داشته باشند.</p>
+          <label class="check"><input type="radio" name="core" value="icmp"> هسته‌ی کلاسیک — ICMP spoof، سازگار همه‌جا</label>
+          <label class="check"><input type="radio" name="core" value="xdp"> هسته‌ی پرسرعت — kernel fast-path، فقط لینوکس، پهنای باند بالاتر</label>
+          <p id="core-status" class="hint"></p>
+          <p id="core-error" class="alert" hidden></p>
+        </div>
+        <div class="card stack">
+          <h2>تونل‌ها</h2>
+          <p class="muted lead">هر تونل یک لوکیشن را با یک آی‌پی اسپوف می‌سازد. همان کلید را روی سرور مقصد، در پذیرش پایین این صفحه، بگذارید.</p>
+          <p id="tunnel-platform" class="alert" hidden></p>
+          <form id="tunnel-form" class="stack">
+            <label>نام
+              <input id="tunnel-name" type="text" autocomplete="off" required placeholder="مسیر اصلی">
+            </label>
+            <label>لوکیشن
+              <select id="tunnel-location" required></select>
+            </label>
+            <label>آی‌پی اسپوف
+              <input id="tunnel-spoof" class="ltr" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" required placeholder="192.0.2.10">
+              <span class="hint">از نتیجه تست، دکمه‌ی تونل را بزنید تا این فیلد پر شود.</span>
+            </label>
+            <label>کلید
+              <input id="tunnel-key" class="ltr" type="text" autocomplete="off" spellcheck="false" placeholder="اگر خالی بماند کلید پذیرش همین دستگاه استفاده می‌شود">
+            </label>
+            <p id="tunnel-suggest" class="hint" hidden></p>
+            <p id="tunnel-error" class="alert" hidden></p>
+            <div class="actions">
+              <button class="cta" type="submit">ساخت تونل</button>
+              <button id="tunnel-from-test" class="ghost" type="button" hidden>لوکیشن از مقصد تست</button>
+            </div>
+          </form>
+        </div>
+        <div id="tunnel-list" class="card stack"></div>
+        <form id="accept-form" class="card stack">
+          <h2>پذیرش روی این دستگاه</h2>
+          <p class="muted lead">این بخش را روی سرور مقصد روشن کنید. بسته‌هایی که با این کلید می‌رسند به مقصد واقعی‌شان وصل می‌شوند و پاسخ با آی‌پی اسپوف برمی‌گردد.</p>
+          <label class="check"><input id="accept-on" type="checkbox"> پذیرش روشن باشد</label>
+          <label>آی‌پی اسپوف همین سرور
+            <input id="accept-spoof" class="ltr" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="192.0.2.20">
+          </label>
+          <label>کلید پذیرش
+            <input id="accept-key" class="ltr" type="text" autocomplete="off" spellcheck="false" required>
+          </label>
+          <p id="accept-status" class="hint"></p>
+          <p id="accept-error" class="alert" hidden></p>
+          <div class="actions"><button class="cta" type="submit">ذخیره پذیرش</button></div>
+        </form>
+      </section>
+
+      <section id="view-proxies" class="stack" hidden>
+        <div class="card stack">
+          <h2>پروکسی‌ها</h2>
+          <p class="muted lead">هر پروکسی روی یک پورت جدا گوش می‌دهد. برای هر لوکیشن یک پورت بگذارید و آدرس SOCKS را در 3x-ui استفاده کنید. پروکسی فقط روی همین دستگاه است.</p>
+          <p id="proxy-platform" class="alert" hidden></p>
+          <form id="proxy-form" class="stack">
+            <label>نام
+              <input id="proxy-name" type="text" autocomplete="off" required placeholder="خروجی وب">
+            </label>
+            <label>تونل
+              <select id="proxy-tunnel" required></select>
+            </label>
+            <label>پورت
+              <input id="proxy-port" class="ltr" type="number" inputmode="numeric" min="1024" max="65535" required>
+            </label>
+            <p id="proxy-error" class="alert" hidden></p>
+            <div class="actions"><button class="cta" type="submit">ساخت پروکسی</button></div>
+          </form>
+        </div>
+        <div id="proxy-list" class="card stack"></div>
       </section>
 
       <section id="view-password" class="stack" hidden>
@@ -274,7 +370,7 @@
       "": "آماده"
     };
     const ROW = { passed: "باز", rewritten: "عوض شد", missing: "نرسید", pending: "منتظر" };
-    const state = { view: "simple", simpleRole: "sender", listRole: "sender", timer: 0, last: null };
+    const state = { view: "locations", simpleRole: "sender", listRole: "sender", timer: 0, fleetTimer: 0, last: null, fleet: null, fleetSig: "", suggestDst: "" };
 
     function api(path, opts) {
       opts = opts || {};
@@ -298,10 +394,12 @@
       setError("pw-error", "");
       setError("login-error", "");
       stopPoll();
+      stopFleet();
     }
     function showApp() {
       document.getElementById("login-screen").hidden = true;
       document.getElementById("app").hidden = false;
+      startFleet();
     }
 
     function setError(id, msg) {
@@ -335,14 +433,14 @@
       showLogin();
     });
 
+    const views = ["locations", "tunnels", "proxies", "simple", "list", "password"];
+    function showView(name) {
+      state.view = name;
+      document.querySelectorAll(".nav .tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.view === name)));
+      views.forEach((v) => { document.getElementById("view-" + v).hidden = v !== name; });
+    }
     document.querySelectorAll(".nav .tab").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.view = btn.dataset.view;
-        document.querySelectorAll(".nav .tab").forEach((t) => t.setAttribute("aria-selected", String(t === btn)));
-        document.getElementById("view-simple").hidden = state.view !== "simple";
-        document.getElementById("view-list").hidden = state.view !== "list";
-        document.getElementById("view-password").hidden = state.view !== "password";
-      });
+      btn.addEventListener("click", () => showView(btn.dataset.view));
     });
 
     function bindRoles(group, key) {
@@ -372,16 +470,36 @@
     document.getElementById("list-ips").addEventListener("input", () => {
       const n = document.getElementById("list-ips").value.split(/[\s,;]+/).filter(Boolean).length;
       const el = document.getElementById("list-count");
-      el.textContent = n + " آی‌پی";
-      el.style.color = n > 1000 ? "var(--bad)" : "var(--muted)";
+      el.textContent = n + " خط";
+      el.style.color = n > 20000 ? "var(--bad)" : "var(--muted)";
     });
+
+    function timeoutSeconds(mode) {
+      const raw = Number(document.getElementById(mode + "-timeout").value);
+      if (!Number.isFinite(raw) || raw <= 0) return 0;
+      return Math.round(raw);
+    }
+    function fillTimeout(s) {
+      ["simple", "list"].forEach((mode) => {
+        const el = document.getElementById(mode + "-timeout");
+        if (!el || el.dataset.set === "1" || !s || !s.timeout_sec) return;
+        el.value = String(s.timeout_sec);
+        el.dataset.set = "1";
+      });
+    }
 
     async function begin(mode) {
       const errId = mode + "-error";
       setError(errId, "");
       const role = state[mode + "Role"];
-      const body = { mode: mode, role: role, dst: "", ips: "" };
-      if (role === "sender") body.dst = document.getElementById(mode + "-dst").value.trim();
+      const body = { mode: mode, role: role, dst: "", ips: "", timeout: timeoutSeconds(mode) };
+      if (role === "sender") {
+        body.dst = document.getElementById(mode + "-dst").value.trim();
+        if (!body.dst) {
+          setError(errId, "اول در بخش لوکیشن‌ها سرور مقصد را اضافه کنید و اینجا انتخابش کنید.");
+          return;
+        }
+      }
       if (mode === "list") body.ips = document.getElementById("list-ips").value;
       const btn = document.getElementById(mode + "-start");
       btn.disabled = true;
@@ -464,6 +582,7 @@
 
     function render(s) {
       if (!s) return;
+      fillTimeout(s);
       draw("simple", s);
       draw("list", s);
     }
@@ -528,7 +647,12 @@
         document.getElementById("copy-open").hidden = !(s.passed_count > 0);
       }
 
-      const rows = (s.rows || []).filter((row) => mode !== "list" || !query || row.ip.indexOf(query) !== -1);
+      let rows = (s.rows || []).filter((row) => mode !== "list" || !query || row.ip.indexOf(query) !== -1);
+      let clipped = 0;
+      if (mode === "list" && rows.length > 250) {
+        clipped = rows.length - 250;
+        rows = rows.slice(0, 250);
+      }
       if (mode === "list" && s.role === "receiver") {
         const filter = document.createElement("input");
         filter.id = "list-filter";
@@ -572,7 +696,320 @@
       table.append(thead, tb);
       wrap.appendChild(table);
       box.appendChild(wrap);
+      if (clipped > 0) {
+        const more = document.createElement("p");
+        more.className = "muted";
+        more.textContent = "۲۵۰ آی‌پی اول نشان داده می‌شود. " + clipped + " تای دیگر با جستجو پیدا می‌شود. کپی، همه آی‌پی‌های باز را برمی‌دارد.";
+        box.appendChild(more);
+      }
+      const passed = rows.filter((row) => row.status === "passed");
+      if (passed.length) {
+        const actions = document.createElement("div");
+        actions.className = "actions";
+        passed.slice(0, 12).forEach((row) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "ghost";
+          b.textContent = "تونل با " + row.ip;
+          b.addEventListener("click", () => useSpoof(row.ip));
+          actions.appendChild(b);
+        });
+        box.appendChild(actions);
+      }
     }
+
+    function useSpoof(ip) {
+      document.getElementById("tunnel-spoof").value = ip;
+      const dst = (document.getElementById("list-dst").value || document.getElementById("simple-dst").value || "").trim();
+      state.suggestDst = dst;
+      const note = document.getElementById("tunnel-suggest");
+      note.hidden = !dst;
+      note.textContent = dst ? "مقصد آخرین تست: " + dst : "";
+      document.getElementById("tunnel-from-test").hidden = !dst;
+      showView("tunnels");
+    }
+
+    function stopFleet() {
+      if (state.fleetTimer) clearInterval(state.fleetTimer);
+      state.fleetTimer = 0;
+    }
+    function startFleet() {
+      if (state.fleetTimer) return;
+      loadFleet();
+      state.fleetTimer = setInterval(loadFleet, 2000);
+    }
+    function loadFleet() {
+      return api("/api/fleet").then((data) => {
+        state.fleet = data;
+        paintFleet();
+      }).catch(() => {});
+    }
+    function fillFormsOnce() {
+      if (state.fleetReady || !state.fleet) return;
+      state.fleetReady = true;
+      const accept = state.fleet.accept || {};
+      document.getElementById("accept-key").value = accept.key || "";
+      document.getElementById("accept-spoof").value = accept.spoof_ip || "";
+      document.getElementById("accept-on").checked = !!accept.enabled;
+      const core = state.fleet.core || "icmp";
+      document.querySelectorAll('input[name="core"]').forEach((r) => { r.checked = r.value === core; });
+      const port = document.getElementById("proxy-port");
+      if (!port.value) port.value = state.fleet.next_port || 1080;
+    }
+    function fillSelect(id, options) {
+      const el = document.getElementById(id);
+      if (document.activeElement === el) return;
+      const sig = options.map((o) => o.value + "\t" + o.label).join("\n");
+      if (el.dataset.sig === sig) return;
+      const prev = el.value;
+      el.replaceChildren();
+      const empty = document.createElement("option");
+      empty.value = "";
+      empty.textContent = "انتخاب کنید";
+      el.appendChild(empty);
+      options.forEach((o) => {
+        const opt = document.createElement("option");
+        opt.value = o.value;
+        opt.textContent = o.label;
+        el.appendChild(opt);
+      });
+      el.dataset.sig = sig;
+      if ([...el.options].some((o) => o.value === prev)) el.value = prev;
+    }
+    function entry(title, lines) {
+      const box = document.createElement("div");
+      box.className = "entry";
+      const top = document.createElement("div");
+      top.className = "entry-row";
+      const h = document.createElement("strong");
+      h.textContent = title;
+      top.appendChild(h);
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      top.appendChild(actions);
+      box.appendChild(top);
+      lines.forEach((line) => {
+        const p = document.createElement("p");
+        p.className = line.cls || "muted";
+        p.textContent = line.text;
+        if (line.ltr) p.classList.add("ltr");
+        box.appendChild(p);
+      });
+      return { box: box, actions: actions };
+    }
+    function actionButton(label, cls, fn) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = cls || "ghost";
+      b.textContent = label;
+      b.addEventListener("click", fn);
+      return b;
+    }
+    function paintFleet() {
+      const data = state.fleet;
+      if (!data) return;
+      fillFormsOnce();
+      const platform = data.spoof_ready ? "" : (data.spoof_error || "");
+      ["tunnel-platform", "proxy-platform"].forEach((id) => {
+        const el = document.getElementById(id);
+        el.hidden = !platform;
+        el.textContent = platform;
+      });
+      const accept = data.accept || {};
+      const status = document.getElementById("accept-status");
+      status.textContent = accept.listening ? "پذیرش روشن است و به بسته‌ها جواب می‌دهد." : (accept.enabled ? (accept.error || "پذیرش ذخیره شد.") : "پذیرش خاموش است.");
+      const coreStatus = document.getElementById("core-status");
+      if (coreStatus) coreStatus.textContent = (data.core === "xdp") ? "هسته‌ی فعال: پرسرعت (kernel fast-path). روی لینوکس با دسترسی root اجرا شود." : "هسته‌ی فعال: کلاسیک (ICMP spoof).";
+      fillSelect("tunnel-location", (data.locations || []).map((loc) => ({ value: loc.id, label: loc.name + " — " + loc.ip })));
+      fillSelect("proxy-tunnel", (data.tunnels || []).map((tun) => ({ value: tun.id, label: tun.name + " — " + (tun.location_name || tun.location_ip || "") })));
+      const locationOptions = (data.locations || []).map((loc) => ({ value: loc.ip, label: loc.name + " — " + loc.ip }));
+      fillSelect("simple-dst", locationOptions);
+      fillSelect("list-dst", locationOptions);
+      ["simple", "list"].forEach((mode) => {
+        const hint = document.getElementById(mode + "-dst-hint");
+        if (hint) hint.hidden = locationOptions.length > 0;
+      });
+      const sig = JSON.stringify(data);
+      if (state.fleetSig === sig) return;
+      state.fleetSig = sig;
+      const locations = document.getElementById("location-list");
+      locations.replaceChildren();
+      if (!(data.locations || []).length) {
+        const p = document.createElement("p");
+        p.className = "muted";
+        p.textContent = "هنوز لوکیشنی نیست.";
+        locations.appendChild(p);
+      }
+      (data.locations || []).forEach((loc) => {
+        const row = entry(loc.name, [{ text: loc.ip, cls: "url", ltr: true }]);
+        row.actions.appendChild(actionButton("حذف", "ghost", () => removeItem("/api/locations/delete", loc.id, "location-error")));
+        locations.appendChild(row.box);
+      });
+      const tunnels = document.getElementById("tunnel-list");
+      tunnels.replaceChildren();
+      if (!(data.tunnels || []).length) {
+        const p = document.createElement("p");
+        p.className = "muted";
+        p.textContent = "هنوز تونلی نیست.";
+        tunnels.appendChild(p);
+      }
+      (data.tunnels || []).forEach((tun) => {
+        const row = entry(tun.name, [
+          { text: (tun.location_name || "لوکیشن") + " — " + (tun.location_ip || "") },
+          { text: "اسپوف " + tun.spoof_ip, cls: "url", ltr: true },
+          { text: "کلید " + tun.key, cls: "url", ltr: true }
+        ]);
+        row.actions.appendChild(actionButton("حذف", "ghost", () => removeItem("/api/tunnels/delete", tun.id, "tunnel-error")));
+        tunnels.appendChild(row.box);
+      });
+      const proxies = document.getElementById("proxy-list");
+      proxies.replaceChildren();
+      if (!(data.proxies || []).length) {
+        const p = document.createElement("p");
+        p.className = "muted";
+        p.textContent = "هنوز پروکسی نیست.";
+        proxies.appendChild(p);
+      }
+      (data.proxies || []).forEach((item) => {
+        const where = (item.location_name || "لوکیشن") + " / " + (item.tunnel_name || "تونل");
+        const row = entry(item.name, [
+          { text: where },
+          { text: item.url, cls: "url", ltr: true },
+          { text: item.running ? "فعال" : "خاموش", cls: item.running ? "state-on" : "state-off" },
+          { text: item.running ? (item.clients + " اتصال") : "", cls: "muted" }
+        ].filter((line) => line.text));
+        if (item.error) row.box.appendChild(Object.assign(document.createElement("p"), { className: "alert", textContent: item.error }));
+        row.actions.appendChild(actionButton("کپی آدرس", "ghost", async () => {
+          try { await navigator.clipboard.writeText(item.url); } catch (err) { setError("proxy-error", "کپی ممکن نشد"); }
+        }));
+        row.actions.appendChild(item.running
+          ? actionButton("توقف", "ghost", () => removeItem("/api/proxies/stop", item.id, "proxy-error"))
+          : actionButton("روشن", "primary", () => removeItem("/api/proxies/start", item.id, "proxy-error")));
+        row.actions.appendChild(actionButton("حذف", "ghost", () => removeItem("/api/proxies/delete", item.id, "proxy-error")));
+        proxies.appendChild(row.box);
+      });
+    }
+    function removeItem(path, id, errId) {
+      setError(errId, "");
+      api(path, { method: "POST", body: { id: id } }).then((data) => {
+        state.fleet = data;
+        state.fleetSig = "";
+        paintFleet();
+      }).catch((err) => setError(errId, err.message));
+    }
+    document.getElementById("location-form").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      setError("location-error", "");
+      const btn = ev.target.querySelector("button");
+      btn.disabled = true;
+      try {
+        state.fleet = await api("/api/locations", { method: "POST", body: {
+          name: document.getElementById("location-name").value.trim(),
+          ip: document.getElementById("location-ip").value.trim()
+        }});
+        state.fleetSig = "";
+        ev.target.reset();
+        paintFleet();
+      } catch (err) {
+        setError("location-error", err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    document.getElementById("tunnel-form").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      setError("tunnel-error", "");
+      const btn = ev.target.querySelector("button.cta");
+      btn.disabled = true;
+      try {
+        state.fleet = await api("/api/tunnels", { method: "POST", body: {
+          name: document.getElementById("tunnel-name").value.trim(),
+          location_id: document.getElementById("tunnel-location").value,
+          spoof_ip: document.getElementById("tunnel-spoof").value.trim(),
+          key: document.getElementById("tunnel-key").value.trim()
+        }});
+        state.fleetSig = "";
+        document.getElementById("tunnel-name").value = "";
+        document.getElementById("tunnel-spoof").value = "";
+        paintFleet();
+      } catch (err) {
+        setError("tunnel-error", err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    document.getElementById("tunnel-from-test").addEventListener("click", async () => {
+      if (!state.suggestDst) return;
+      setError("tunnel-error", "");
+      try {
+        state.fleet = await api("/api/locations", { method: "POST", body: { name: "مقصد تست", ip: state.suggestDst } });
+        state.fleetSig = "";
+        paintFleet();
+        const match = (state.fleet.locations || []).find((loc) => loc.ip === state.suggestDst);
+        if (match) document.getElementById("tunnel-location").value = match.id;
+      } catch (err) {
+        setError("tunnel-error", err.message);
+      }
+    });
+    document.getElementById("proxy-form").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      setError("proxy-error", "");
+      const btn = ev.target.querySelector("button");
+      btn.disabled = true;
+      try {
+        state.fleet = await api("/api/proxies", { method: "POST", body: {
+          name: document.getElementById("proxy-name").value.trim(),
+          tunnel_id: document.getElementById("proxy-tunnel").value,
+          port: Number(document.getElementById("proxy-port").value)
+        }});
+        state.fleetSig = "";
+        document.getElementById("proxy-name").value = "";
+        const port = document.getElementById("proxy-port");
+        port.value = state.fleet.next_port || (Number(port.value) + 1);
+        paintFleet();
+      } catch (err) {
+        setError("proxy-error", err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    document.getElementById("accept-form").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      setError("accept-error", "");
+      const btn = ev.target.querySelector("button");
+      btn.disabled = true;
+      try {
+        state.fleet = await api("/api/accept", { method: "POST", body: {
+          enabled: document.getElementById("accept-on").checked,
+          spoof_ip: document.getElementById("accept-spoof").value.trim(),
+          key: document.getElementById("accept-key").value.trim()
+        }});
+        state.fleetSig = "";
+        paintFleet();
+      } catch (err) {
+        setError("accept-error", err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    document.querySelectorAll('input[name="core"]').forEach((radio) => {
+      radio.addEventListener("change", async () => {
+        if (!radio.checked) return;
+        setError("core-error", "");
+        document.querySelectorAll('input[name="core"]').forEach((r) => { r.disabled = true; });
+        try {
+          state.fleet = await api("/api/core", { method: "POST", body: { core: radio.value } });
+          state.fleetSig = "";
+          paintFleet();
+        } catch (err) {
+          setError("core-error", err.message);
+          const prev = (state.fleet && state.fleet.core) || "icmp";
+          document.querySelectorAll('input[name="core"]').forEach((r) => { r.checked = r.value === prev; });
+        } finally {
+          document.querySelectorAll('input[name="core"]').forEach((r) => { r.disabled = false; });
+        }
+      });
+    });
 
     api("/api/me").then(() => { showApp(); return refresh(); }).catch(() => showLogin());
   </script>

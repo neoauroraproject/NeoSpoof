@@ -2,7 +2,10 @@ package main
 
 import (
 	"net"
+	"os"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestCraftRoundTrip(t *testing.T) {
@@ -79,8 +82,66 @@ func TestListSummaryNeedsExpected(t *testing.T) {
 	if verdict != "passed" {
 		t.Fatalf("full list => %s", verdict)
 	}
-	rows, verdict, _ := summarize("list", "receiver", "done", "", []string{"192.0.2.10", "192.0.2.11"}, hits, 2)
-	if verdict != "report" || len(rows) != 2 || rows[1].Status != "missing" {
-		t.Fatalf("missing row %#v %s", rows, verdict)
+	rows, verdict, detail := summarize("list", "receiver", "done", "", []string{"192.0.2.10", "192.0.2.11"}, hits, 2)
+	_, _, _, missing, pending := listView([]string{"192.0.2.10", "192.0.2.11"}, hits, true)
+	if verdict != "report" || len(rows) != 1 || rows[0].Status != "passed" || missing != 1 || pending != 0 || !strings.Contains(detail, "نرسید") {
+		t.Fatalf("missing row %#v %s missing=%d %s", rows, verdict, missing, detail)
 	}
+}
+
+func TestParseRangesAndCIDR(t *testing.T) {
+	ips, bad := parseIPList("192.0.2.1-192.0.2.3\n192.0.2.8/30\n10.0.0.0/8\n192.0.2.1\nnope")
+	if len(bad) != 2 {
+		t.Fatalf("bad %#v", bad)
+	}
+	if len(ips) != 7 || ips[0].String() != "192.0.2.1" || ips[2].String() != "192.0.2.3" || ips[3].String() != "192.0.2.8" {
+		t.Fatalf("ips %#v", ips)
+	}
+}
+
+func TestListPace(t *testing.T) {
+	sec := listSeconds(9700)
+	if sec < 50 || sec > 75 {
+		t.Fatalf("9700 ips would take %ds", sec)
+	}
+	if listSeconds(10) > 2 {
+		t.Fatalf("small list took %ds", listSeconds(10))
+	}
+}
+
+func TestSampleFilePace(t *testing.T) {
+	path := os.Getenv("NEOSPOOF_SAMPLE")
+	if path == "" {
+		t.Skip()
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ips, bad := parseIPList(string(raw))
+	if len(bad) != 0 {
+		n := len(bad)
+		if n > 3 {
+			n = 3
+		}
+		t.Fatalf("bad %d first %v", len(bad), bad[:n])
+	}
+	if len(ips) < 9000 || len(ips) > 12000 {
+		t.Fatalf("expanded %d", len(ips))
+	}
+	sec := listSeconds(len(ips))
+	if sec < 50 || sec > 75 {
+		t.Fatalf("%d ips in %ds", len(ips), sec)
+	}
+}
+
+func TestTimeoutBounds(t *testing.T) {
+	p := newProbe(defaultTestTimeout)
+	if err := p.start("simple", "receiver", "", nil, time.Second); err == nil {
+		t.Fatal("short timeout accepted")
+	}
+	if err := p.start("simple", "receiver", "", nil, 20*time.Second); err != nil {
+		t.Fatal(err)
+	}
+	p.stop()
 }

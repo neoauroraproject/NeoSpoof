@@ -1,7 +1,6 @@
 package main
 
 import (
-	"crypto/subtle"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -24,12 +23,17 @@ var webFS embed.FS
 type server struct {
 	auth  *authStore
 	probe *probeEngine
+	fleet *fleet
 }
 
 func main() {
-	dataDir := flag.String("data", "data", "پوشه ذخیره رمز")
-	reset := flag.Bool("reset-password", false, "ساخت رمز تصادفی جدید")
+	dataDir := flag.String("data", "data", "directory for the password and tunnels")
+	reset := flag.Bool("reset-password", false, "generate a new random admin password")
+	timeout := flag.Duration("timeout", defaultTestTimeout, "maximum duration of one test")
 	flag.Parse()
+	if *timeout < minTestTimeout || *timeout > maxTestTimeout {
+		log.Fatalf("timeout must be between %s and %s", minTestTimeout, maxTestTimeout)
+	}
 
 	auth, password, created, err := openAuth(*dataDir, *reset)
 	if err != nil {
@@ -40,7 +44,11 @@ func main() {
 		log.Fatal(err)
 	}
 
-	s := &server{auth: auth, probe: newProbe()}
+	fleet, err := openFleet(*dataDir, port)
+	if err != nil {
+		log.Fatal(err)
+	}
+	s := &server{auth: auth, probe: newProbe(*timeout), fleet: fleet}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.handleIndex)
 	mux.HandleFunc("/api/login", s.handleLogin)
@@ -50,6 +58,17 @@ func main() {
 	mux.HandleFunc("/api/test", s.guard(s.handleTest))
 	mux.HandleFunc("/api/test/start", s.guard(s.handleStart))
 	mux.HandleFunc("/api/test/stop", s.guard(s.handleStop))
+	mux.HandleFunc("/api/fleet", s.guard(s.handleFleet))
+	mux.HandleFunc("/api/locations", s.guard(s.handleLocationCreate))
+	mux.HandleFunc("/api/locations/delete", s.guard(s.handleLocationDelete))
+	mux.HandleFunc("/api/tunnels", s.guard(s.handleTunnelCreate))
+	mux.HandleFunc("/api/tunnels/delete", s.guard(s.handleTunnelDelete))
+	mux.HandleFunc("/api/proxies", s.guard(s.handleProxyCreate))
+	mux.HandleFunc("/api/proxies/delete", s.guard(s.handleProxyDelete))
+	mux.HandleFunc("/api/proxies/start", s.guard(s.handleProxyStart))
+	mux.HandleFunc("/api/proxies/stop", s.guard(s.handleProxyStop))
+	mux.HandleFunc("/api/accept", s.guard(s.handleAccept))
+	mux.HandleFunc("/api/core", s.guard(s.handleCore))
 
 	httpServer := &http.Server{
 		Handler:           mux,
@@ -67,6 +86,7 @@ func main() {
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	<-sig
+	s.fleet.Close()
 	_ = httpServer.Close()
 }
 
@@ -93,7 +113,7 @@ func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'")
 	f, err := webFS.Open("web/index.html")
 	if err != nil {
-		http.Error(w, "صفحه پیدا نشد", http.StatusInternalServerError)
+		http.Error(w, "page not found", http.StatusInternalServerError)
 		return
 	}
 	defer f.Close()
@@ -116,22 +136,6 @@ func (s *server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	user := strings.TrimSpace(body.Username)
 	if user == "" {
 		user = "admin"
-	}
-	if user == "demo" {
-		pass := []byte(body.Password)
-		demo := []byte("demo")
-		if len(pass) != len(demo) || subtle.ConstantTimeCompare(pass, demo) != 1 {
-			writeErr(w, http.StatusUnauthorized, "رمز نادرست است")
-			return
-		}
-		id, err := s.auth.issue()
-		if err != nil {
-			writeErr(w, http.StatusInternalServerError, "ورود ممکن نشد")
-			return
-		}
-		setSession(w, id)
-		writeJSON(w, http.StatusOK, map[string]string{"username": "demo"})
-		return
 	}
 	if user != "admin" {
 		writeErr(w, http.StatusUnauthorized, "رمز نادرست است")
@@ -211,10 +215,11 @@ func (s *server) handleStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Mode string `json:"mode"`
-		Role string `json:"role"`
-		Dst  string `json:"dst"`
-		IPs  string `json:"ips"`
+		Mode    string `json:"mode"`
+		Role    string `json:"role"`
+		Dst     string `json:"dst"`
+		IPs     string `json:"ips"`
+		Timeout int    `json:"timeout"`
 	}
 	if err := readJSON(r, &body, 1<<20); err != nil {
 		writeErr(w, http.StatusBadRequest, "درخواست نامعتبر است")
@@ -232,12 +237,12 @@ func (s *server) handleStart(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if len(parsed) > maxListIPs {
-			writeErr(w, http.StatusBadRequest, "حداکثر ۱۰۰۰ آی‌پی مجاز است")
+			writeErr(w, http.StatusBadRequest, fmt.Sprintf("این لیست %d آی‌پی شد. حداکثر %d مجاز است", len(parsed), maxListIPs))
 			return
 		}
 		list = parsed
 	}
-	if err := s.probe.start(body.Mode, body.Role, strings.TrimSpace(body.Dst), list); err != nil {
+	if err := s.probe.start(body.Mode, body.Role, strings.TrimSpace(body.Dst), list, time.Duration(body.Timeout)*time.Second); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -304,7 +309,7 @@ func listenRandom() (net.Listener, int, error) {
 			return ln, port, nil
 		}
 	}
-	return nil, 0, errors.New("پورت آزاد پیدا نشد")
+	return nil, 0, errors.New("no free port")
 }
 
 func binaryUint16(b [2]byte) uint16 {
@@ -313,23 +318,23 @@ func binaryUint16(b [2]byte) uint16 {
 
 func printBanner(port int, password string, showPassword bool) {
 	fmt.Println()
-	fmt.Println("  NeoSpoof آماده است")
-	fmt.Println("  ────────────────────────────────────────")
+	fmt.Println("  NeoSpoof is ready")
+	fmt.Println("  ----------------------------------------")
 	for _, ip := range bannerAddrs() {
-		fmt.Printf("  آدرس ورود:   http://%s/\n", net.JoinHostPort(ip, fmt.Sprint(port)))
+		fmt.Printf("  URL:          http://%s/\n", net.JoinHostPort(ip, fmt.Sprint(port)))
 	}
-	fmt.Printf("  آدرس محلی:   http://127.0.0.1:%d/\n", port)
-	fmt.Println("  نام کاربری:  admin")
+	fmt.Printf("  Local URL:    http://127.0.0.1:%d/\n", port)
+	fmt.Println("  Username:     admin")
 	if showPassword {
-		fmt.Printf("  رمز عبور:    %s\n", password)
-		fmt.Println("  این رمز فقط همین یک‌بار نشان داده می‌شود.")
+		fmt.Printf("  Password:     %s\n", password)
+		fmt.Println("  Note:         this password is shown only once")
 	} else {
-		fmt.Println("  رمز عبور:    همان رمز قبلی")
-		fmt.Println("  رمز جدید:    go run . --reset-password")
+		fmt.Println("  Password:     unchanged")
+		fmt.Println("  Reset:        neospoof --reset-password")
 	}
-	fmt.Println("  ورود دمو:    demo / demo")
-	fmt.Println("  ────────────────────────────────────────")
-	fmt.Println("  تست واقعی بسته فقط روی لینوکس با sudo اجرا می‌شود.")
+	fmt.Println("  Panel:        locations, tunnels, proxies")
+	fmt.Println("  ----------------------------------------")
+	fmt.Println("  Real packet tests run on Linux with sudo.")
 	fmt.Println()
 }
 

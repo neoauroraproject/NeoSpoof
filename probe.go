@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/binary"
+	"fmt"
 	"net"
 	"sort"
 	"strings"
@@ -11,15 +12,19 @@ import (
 )
 
 const (
-	magic                 = "SPF1"
-	payloadLen            = 22
-	maxListIPs            = 1000
-	packetsPerSecond      = 80
-	listenLimit           = 3 * time.Minute
-	canaryIP              = "192.0.2.1"
-	kindCanary       byte = 1
-	kindReal         byte = 2
-	kindList         byte = 3
+	magic                   = "SPF1"
+	payloadLen              = 22
+	maxListIPs              = 20000
+	packetsPerSecond        = 80
+	listMinPPS              = 80
+	listMaxPPS              = 2000
+	minTestTimeout          = 15 * time.Second
+	maxTestTimeout          = 30 * time.Minute
+	defaultTestTimeout      = 3 * time.Minute
+	canaryIP                = "192.0.2.1"
+	kindCanary         byte = 1
+	kindReal           byte = 2
+	kindList           byte = 3
 )
 
 type observation struct {
@@ -51,6 +56,7 @@ type testStatus struct {
 	Sent           int         `json:"sent"`
 	Total          int         `json:"total"`
 	PacketCount    int         `json:"packet_count"`
+	TimeoutSec     int         `json:"timeout_sec"`
 	PassedCount    int         `json:"passed_count"`
 	RewrittenCount int         `json:"rewritten_count"`
 	MissingCount   int         `json:"missing_count"`
@@ -73,10 +79,14 @@ type probeEngine struct {
 	expected []string
 	hits     map[string]*tally
 	packets  int
+	limit    time.Duration
 }
 
-func newProbe() *probeEngine {
-	return &probeEngine{phase: "idle", hits: map[string]*tally{}}
+func newProbe(limit time.Duration) *probeEngine {
+	if limit <= 0 {
+		limit = defaultTestTimeout
+	}
+	return &probeEngine{phase: "idle", hits: map[string]*tally{}, limit: limit}
 }
 
 func (p *probeEngine) status() testStatus {
@@ -103,8 +113,18 @@ func (p *probeEngine) snapshot() testStatus {
 		Sent:        p.sent,
 		Total:       p.total,
 		PacketCount: p.packets,
+		TimeoutSec:  int(p.limit / time.Second),
 		Rows:        rows,
 		Error:       p.errText,
+	}
+	if p.mode == "list" && p.role == "receiver" {
+		view, passed, rewritten, missing, pending := listView(p.expected, p.hits, p.phase == "done" || p.phase == "error")
+		st.Rows = view
+		st.PassedCount = passed
+		st.RewrittenCount = rewritten
+		st.MissingCount = missing
+		st.PendingCount = pending
+		return st
 	}
 	for _, row := range rows {
 		switch row.Status {
@@ -130,7 +150,7 @@ func (p *probeEngine) stop() {
 	}
 }
 
-func (p *probeEngine) start(mode, role, dst string, list []net.IP) error {
+func (p *probeEngine) start(mode, role, dst string, list []net.IP, timeout time.Duration) error {
 	if mode != "simple" && mode != "list" {
 		return errInput("حالت تست نامعتبر است")
 	}
@@ -146,7 +166,13 @@ func (p *probeEngine) start(mode, role, dst string, list []net.IP) error {
 		return errInput("حداقل یک آی‌پی در لیست لازم است")
 	}
 	if len(list) > maxListIPs {
-		return errInput("حداکثر ۱۰۰۰ آی‌پی مجاز است")
+		return errInput(fmt.Sprintf("این لیست %d آی‌پی شد. حداکثر %d مجاز است", len(list), maxListIPs))
+	}
+	if timeout <= 0 {
+		timeout = p.limit
+	}
+	if timeout < minTestTimeout || timeout > maxTestTimeout {
+		return errInput(fmt.Sprintf("مهلت باید بین %d و %d ثانیه باشد", int(minTestTimeout/time.Second), int(maxTestTimeout/time.Second)))
 	}
 
 	p.mu.Lock()
@@ -155,7 +181,7 @@ func (p *probeEngine) start(mode, role, dst string, list []net.IP) error {
 	}
 	p.gen++
 	gen := p.gen
-	ctx, cancel := context.WithTimeout(context.Background(), listenLimit)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	p.cancel = cancel
 	p.phase = "running"
 	p.mode = mode
@@ -172,8 +198,9 @@ func (p *probeEngine) start(mode, role, dst string, list []net.IP) error {
 		p.total = 12
 		p.detail = "در حال ارسال بسته آزمایشی"
 	} else if role == "sender" {
-		p.total = len(list) * 2
-		p.detail = "در حال ارسال لیست"
+		p.total = len(list)
+		sec := listSeconds(len(list))
+		p.detail = fmt.Sprintf("ارسال %d آی‌پی، حدود %d ثانیه", len(list), sec)
 	} else {
 		p.total = 0
 		p.detail = "در حال گوش دادن"
@@ -251,6 +278,9 @@ func (p *probeEngine) sendAll(ctx context.Context, gen int, mode, dst string, li
 		return err
 	}
 	gap := time.Second / packetsPerSecond
+	if mode == "list" {
+		gap = listGap(len(list))
+	}
 	var batch [][]byte
 	seq := uint16(1)
 	if mode == "simple" {
@@ -265,10 +295,8 @@ func (p *probeEngine) sendAll(ctx context.Context, gen int, mode, dst string, li
 		}
 	} else {
 		for _, ip := range list {
-			for i := 0; i < 2; i++ {
-				batch = append(batch, craft(ip.To4(), dest, encodePayload(kindList, ip.To4(), real, token), seq))
-				seq++
-			}
+			batch = append(batch, craft(ip.To4(), dest, encodePayload(kindList, ip.To4(), real, token), seq))
+			seq++
 		}
 	}
 	return runSend(ctx, dest, batch, gap, func(n int) {
@@ -299,40 +327,31 @@ func summarize(mode, role, phase, note string, expected []string, hits map[strin
 		return nil, verdict, detail
 	}
 
-	rows := buildRows(expected, hits, done)
-	if mode == "simple" {
-		code, detail := simpleVerdict(hits, packets, done, note)
-		return rows, code, detail
-	}
 	if mode == "list" {
-		if phase == "running" {
-			return rows, "listening", "در حال دریافت. هر آی‌پی که سورسش سالم برسد همین‌جا باز علامت می‌خورد."
-		}
-		passed, rewritten, missing := 0, 0, 0
-		for _, row := range rows {
-			switch row.Status {
-			case "passed":
-				passed++
-			case "rewritten":
-				rewritten++
-			case "missing":
-				missing++
-			}
-		}
+		rows, passed, rewritten, missing, pending := listView(expected, hits, done)
 		switch {
+		case phase == "running":
+			return rows, "listening", "در حال دریافت. هر آی‌پی که سورسش سالم برسد همین‌جا باز علامت می‌خورد."
 		case done && packets == 0:
 			return rows, "none", "هیچ بسته آزمایشی نرسید. گیرنده باید قبل از ارسال روشن باشد."
 		case done && len(expected) > 0 && passed > 0 && rewritten == 0 && missing == 0:
 			return rows, "passed", "همه آی‌پی‌های این لیست سالم رسیدند."
-		case done && len(expected) > 0 && passed == 0 && rewritten == 0:
+		case done && len(expected) > 0 && passed == 0 && rewritten == 0 && pending == 0:
 			return rows, "blocked", "هیچ‌کدام از آی‌پی‌های لیست نرسید."
 		case done && passed == 0 && rewritten > 0 && missing == 0:
 			return rows, "rewritten", "بسته‌ها رسیدند ولی سورسشان عوض شده بود."
+		case done && (missing > 0 || rewritten > 0):
+			return rows, "report", fmt.Sprintf("%d آی‌پی سالم رسید، %d عوض شد و %d نرسید.", passed, rewritten, missing)
 		case done && len(expected) == 0:
-			return rows, "report", "فقط آی‌پی‌هایی که رسیدند اینجاست. برای علامت نرسیده‌ها همان لیست را در گیرنده هم بگذارید."
+			return rows, "report", "فقط آی‌پی‌هایی که رسیدند اینجاست. برای شمردن نرسیده‌ها همان لیست را در گیرنده هم بگذارید."
 		default:
 			return rows, "report", note
 		}
+	}
+	rows := buildRows(expected, hits, done)
+	if mode == "simple" {
+		code, detail := simpleVerdict(hits, packets, done, note)
+		return rows, code, detail
 	}
 	return rows, "", note
 }
@@ -409,6 +428,70 @@ func dominantWire(h *tally) string {
 	return best
 }
 
+func listGap(n int) time.Duration {
+	if n < 1 {
+		n = 1
+	}
+	pps := n / 60
+	if pps < listMinPPS {
+		pps = listMinPPS
+	}
+	if pps > listMaxPPS {
+		pps = listMaxPPS
+	}
+	return time.Second / time.Duration(pps)
+}
+
+func listSeconds(n int) int {
+	if n < 1 {
+		return 1
+	}
+	sec := int((time.Duration(n)*listGap(n) + time.Second - 1) / time.Second)
+	if sec < 1 {
+		return 1
+	}
+	return sec
+}
+
+func listView(expected []string, hits map[string]*tally, done bool) (rows []resultRow, passed, rewritten, missing, pending int) {
+	for ip, h := range hits {
+		if h == nil || h.received == 0 {
+			continue
+		}
+		row := resultRow{IP: ip, Count: h.received}
+		if h.preserved > 0 {
+			row.Status = "passed"
+			row.Wire = ip
+			passed++
+		} else {
+			row.Status = "rewritten"
+			row.Wire = dominantWire(h)
+			rewritten++
+		}
+		rows = append(rows, row)
+	}
+	sort.Slice(rows, func(i, j int) bool { return rows[i].IP < rows[j].IP })
+	if len(expected) == 0 {
+		return rows, passed, rewritten, 0, 0
+	}
+	arrived := 0
+	for _, ip := range expected {
+		if h := hits[ip]; h != nil && h.received > 0 {
+			arrived++
+		}
+	}
+	rest := len(expected) - arrived
+	if rest < 0 {
+		rest = 0
+	}
+	if done {
+		missing = rest
+	} else {
+		pending = rest
+	}
+	return rows, passed, rewritten, missing, pending
+}
+
 func parseIPList(text string) ([]net.IP, []string) {
 	seen := map[string]struct{}{}
 	var ips []net.IP
@@ -426,19 +509,100 @@ func parseIPList(text string) ([]net.IP, []string) {
 			if chunk == "" {
 				continue
 			}
-			ip := net.ParseIP(chunk).To4()
-			if ip == nil || !validTestIP(ip) {
+			expanded, why := expandToken(chunk)
+			if why != "" {
 				bad = append(bad, chunk)
 				continue
 			}
-			if _, ok := seen[ip.String()]; ok {
-				continue
+			for _, ip := range expanded {
+				if _, ok := seen[ip.String()]; ok {
+					continue
+				}
+				seen[ip.String()] = struct{}{}
+				ips = append(ips, ip)
 			}
-			seen[ip.String()] = struct{}{}
-			ips = append(ips, ip)
 		}
 	}
 	return ips, bad
+}
+
+func expandToken(token string) ([]net.IP, string) {
+	if strings.Contains(token, "/") {
+		return expandCIDR(token)
+	}
+	if strings.Contains(token, "-") {
+		return expandRange(token)
+	}
+	ip := net.ParseIP(token).To4()
+	if ip == nil || !validTestIP(ip) {
+		return nil, "bad"
+	}
+	return []net.IP{ip}, ""
+}
+
+func expandCIDR(token string) ([]net.IP, string) {
+	_, network, err := net.ParseCIDR(token)
+	if err != nil || network.IP.To4() == nil {
+		return nil, "bad"
+	}
+	ones, bits := network.Mask.Size()
+	if bits != 32 || ones < 16 || ones > 32 {
+		return nil, "big"
+	}
+	start, ok := ipv4num(network.IP)
+	if !ok {
+		return nil, "bad"
+	}
+	size := uint32(1) << uint(32-ones)
+	out := make([]net.IP, 0, size)
+	for i := uint32(0); i < size; i++ {
+		ip := numIP(start + i)
+		if validTestIP(ip) {
+			out = append(out, ip)
+		}
+	}
+	if len(out) == 0 {
+		return nil, "bad"
+	}
+	return out, ""
+}
+
+func expandRange(token string) ([]net.IP, string) {
+	parts := strings.Split(token, "-")
+	if len(parts) != 2 {
+		return nil, "bad"
+	}
+	a, aok := ipv4num(net.ParseIP(strings.TrimSpace(parts[0])))
+	b, bok := ipv4num(net.ParseIP(strings.TrimSpace(parts[1])))
+	if !aok || !bok || b < a || b-a > 65535 {
+		return nil, "bad"
+	}
+	out := make([]net.IP, 0, b-a+1)
+	for n := a; ; n++ {
+		ip := numIP(n)
+		if validTestIP(ip) {
+			out = append(out, ip)
+		}
+		if n == b {
+			break
+		}
+	}
+	if len(out) == 0 {
+		return nil, "bad"
+	}
+	return out, ""
+}
+
+func ipv4num(ip net.IP) (uint32, bool) {
+	ip = ip.To4()
+	if ip == nil {
+		return 0, false
+	}
+	return uint32(ip[0])<<24 | uint32(ip[1])<<16 | uint32(ip[2])<<8 | uint32(ip[3]), true
+}
+
+func numIP(n uint32) net.IP {
+	return net.IPv4(byte(n>>24), byte(n>>16), byte(n>>8), byte(n)).To4()
 }
 
 func validTestIP(ip net.IP) bool {
