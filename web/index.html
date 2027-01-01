@@ -189,10 +189,10 @@
           <h2>تست ساده</h2>
           <p class="muted lead">وقتی مسیر عادی برقرار است، فقط آی‌پی سرور مقصد را بزنید. پنل هشت بسته با سورس <span class="ltr">192.0.2.1</span> می‌فرستد تا معلوم شود اسپوف باز است یا نه.</p>
           <div>
-            <p id="simple-role-label">نقش این دستگاه</p>
+            <p id="simple-role-label">این دستگاه کدام سرور است؟</p>
             <div class="roles" role="group" aria-labelledby="simple-role-label">
-              <button class="tab" type="button" data-role="sender" data-group="simple" aria-pressed="true">از اینجا می‌فرستم</button>
-              <button class="tab" type="button" data-role="receiver" data-group="simple" aria-pressed="false">اینجا گوش می‌دهد</button>
+              <button class="tab" type="button" data-role="sender" data-group="simple" aria-pressed="true">سرور ایران — از اینجا می‌فرستم</button>
+              <button class="tab" type="button" data-role="receiver" data-group="simple" aria-pressed="false">سرور خارج — اینجا گوش می‌دهد</button>
             </div>
           </div>
           <label id="simple-dst-label">سرور مقصد
@@ -201,7 +201,7 @@
           </label>
           <label>مهلت (ثانیه)
             <input id="simple-timeout" class="ltr" type="number" min="15" max="1800" value="180" inputmode="numeric">
-            <span class="hint">گیرنده تا پایان این مدت گوش می‌دهد.</span>
+            <span class="hint">سرور خارج تا پایان این مدت گوش می‌دهد.</span>
           </label>
           <div class="actions">
             <button id="simple-start" class="cta icon-btn" type="button">شروع</button>
@@ -217,15 +217,15 @@
           <h2>تست لیست</h2>
           <p class="muted lead">لیست را بگذارید و آی‌پی سرور مقصد را وارد کنید. هر خط یک آی‌پی، یک بازه مثل 2.146.32.8-2.146.32.23، یا یک شبکه مثل 37.98.1.0/24 است. لیست حدود ده‌هزارتایی نزدیک یک دقیقه طول می‌کشد. پنل مقصد نشان می‌دهد کدام سورس سالم رسیده است.</p>
           <div>
-            <p id="list-role-label">نقش این دستگاه</p>
+            <p id="list-role-label">این دستگاه کدام سرور است؟</p>
             <div class="roles" role="group" aria-labelledby="list-role-label">
-              <button class="tab" type="button" data-role="sender" data-group="list" aria-pressed="true">از اینجا می‌فرستم</button>
-              <button class="tab" type="button" data-role="receiver" data-group="list" aria-pressed="false">اینجا گوش می‌دهد</button>
+              <button class="tab" type="button" data-role="sender" data-group="list" aria-pressed="true">سرور ایران — از اینجا می‌فرستم</button>
+              <button class="tab" type="button" data-role="receiver" data-group="list" aria-pressed="false">سرور خارج — اینجا گوش می‌دهد</button>
             </div>
           </div>
           <label id="list-dst-label">سرور مقصد
             <select id="list-dst"></select>
-            <span id="list-dst-hint" class="hint">اول در بخش لوکیشن‌ها سرور مقصد را اضافه کنید، بعد همین‌جا انتخابش کنید. گیرنده را روی همان سرور، قبل از ارسال، شروع کنید.</span>
+            <span id="list-dst-hint" class="hint">اول در بخش لوکیشن‌ها سرور مقصد را اضافه کنید، بعد همین‌جا انتخابش کنید. سرور خارج (گیرنده) را روی همان سرور، قبل از ارسال، شروع کنید.</span>
           </label>
           <label>لیست آی‌پی
             <textarea id="list-ips" class="ltr" spellcheck="false" placeholder="192.0.2.10&#10;2.146.32.8-2.146.32.23&#10;37.98.1.0/24"></textarea>
