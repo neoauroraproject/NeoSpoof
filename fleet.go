@@ -20,6 +20,19 @@ type location struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	IP   string `json:"ip"`
+	Role string `json:"role"`
+}
+
+// normalizeRole keeps a server's tag to "iran", "abroad" or "" (unset).
+func normalizeRole(r string) string {
+	switch strings.TrimSpace(r) {
+	case "iran":
+		return "iran"
+	case "abroad":
+		return "abroad"
+	default:
+		return ""
+	}
 }
 
 type tunnel struct {
@@ -70,6 +83,7 @@ type proxyView struct {
 	URL          string `json:"url"`
 	Running      bool   `json:"running"`
 	Clients      int    `json:"clients"`
+	Bytes        int64  `json:"bytes"`
 	Error        string `json:"error,omitempty"`
 }
 
@@ -78,6 +92,7 @@ type acceptView struct {
 	SpoofIP   string `json:"spoof_ip"`
 	Key       string `json:"key"`
 	Listening bool   `json:"listening"`
+	Peers     int64  `json:"peers"`
 	Error     string `json:"error,omitempty"`
 }
 
@@ -85,6 +100,7 @@ type fleetView struct {
 	SpoofReady bool         `json:"spoof_ready"`
 	SpoofError string       `json:"spoof_error,omitempty"`
 	Core       string       `json:"core"`
+	BytesTotal int64        `json:"bytes_total"`
 	NextPort   int          `json:"next_port"`
 	Locations  []location   `json:"locations"`
 	Tunnels    []tunnelView `json:"tunnels"`
@@ -96,6 +112,34 @@ type liveProxy struct {
 	ln      net.Listener
 	cancel  context.CancelFunc
 	clients atomic.Int32
+	bytes   atomic.Int64
+}
+
+// countConn counts every byte a proxy client reads or writes, into both the
+// per-proxy and the fleet-wide totals, so the dashboard can show traffic and
+// derive bandwidth.
+type countConn struct {
+	net.Conn
+	proxy *atomic.Int64
+	total *atomic.Int64
+}
+
+func (c *countConn) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	if n > 0 {
+		c.proxy.Add(int64(n))
+		c.total.Add(int64(n))
+	}
+	return n, err
+}
+
+func (c *countConn) Write(p []byte) (int, error) {
+	n, err := c.Conn.Write(p)
+	if n > 0 {
+		c.proxy.Add(int64(n))
+		c.total.Add(int64(n))
+	}
+	return n, err
 }
 
 type fleet struct {
@@ -108,6 +152,7 @@ type fleet struct {
 	dialOverride func(host string, port int) (net.Conn, error)
 	problems     map[string]string
 	forwardErr   string
+	bytesTotal   atomic.Int64
 }
 
 func openFleet(dir string, panelPort int) (*fleet, error) {
@@ -205,6 +250,7 @@ func (f *fleet) snapshot() fleetView {
 	view := fleetView{
 		SpoofReady: readyErr == nil,
 		Core:       normalizeCore(f.data.Core),
+		BytesTotal: f.bytesTotal.Load(),
 		NextPort:   f.nextPortLocked(),
 		Locations:  append([]location(nil), f.data.Locations...),
 		Tunnels:    []tunnelView{},
@@ -245,6 +291,7 @@ func (f *fleet) snapshot() fleetView {
 		if live := f.live[item.ID]; live != nil {
 			pv.Running = true
 			pv.Clients = int(live.clients.Load())
+			pv.Bytes = live.bytes.Load()
 			if f.forwardErr != "" {
 				pv.Error = f.forwardErr
 			}
@@ -255,6 +302,7 @@ func (f *fleet) snapshot() fleetView {
 		Enabled: f.data.Accept.Enabled,
 		SpoofIP: f.data.Accept.SpoofIP,
 		Key:     f.data.Accept.Key,
+		Peers:   f.eng.acceptedCount(),
 	}
 	if f.data.Accept.Enabled {
 		if readyErr != nil {
@@ -268,7 +316,7 @@ func (f *fleet) snapshot() fleetView {
 	return view
 }
 
-func (f *fleet) addLocation(name, ip string) (location, error) {
+func (f *fleet) addLocation(name, ip, role string) (location, error) {
 	name, err := cleanName(name)
 	if err != nil {
 		return location{}, err
@@ -288,7 +336,7 @@ func (f *fleet) addLocation(name, ip string) (location, error) {
 			return location{}, errInput("این لوکیشن قبلاً ثبت شده")
 		}
 	}
-	loc := location{ID: newFleetID(), Name: name, IP: s}
+	loc := location{ID: newFleetID(), Name: name, IP: s, Role: normalizeRole(role)}
 	f.data.Locations = append(f.data.Locations, loc)
 	if err := f.saveLocked(); err != nil {
 		f.data.Locations = f.data.Locations[:len(f.data.Locations)-1]
@@ -608,7 +656,8 @@ func (f *fleet) acceptLoop(ctx context.Context, id string, ln net.Listener) {
 				case <-done:
 				}
 			}()
-			serveSocks(conn, func(host string, port int) (net.Conn, error) {
+			counted := &countConn{Conn: conn, proxy: &live.bytes, total: &f.bytesTotal}
+			serveSocks(counted, func(host string, port int) (net.Conn, error) {
 				remote, err := f.dialTarget(id, host, port)
 				f.noteDial(id, err)
 				return remote, err

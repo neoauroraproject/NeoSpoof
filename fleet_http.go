@@ -22,12 +22,13 @@ func (s *server) handleLocationCreate(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name string `json:"name"`
 		IP   string `json:"ip"`
+		Role string `json:"role"`
 	}
 	if err := readJSON(r, &body, 1<<16); err != nil {
 		writeErr(w, http.StatusBadRequest, "درخواست نامعتبر است")
 		return
 	}
-	if _, err := s.fleet.addLocation(body.Name, body.IP); err != nil {
+	if _, err := s.fleet.addLocation(body.Name, body.IP, body.Role); err != nil {
 		writeFleetErr(w, err)
 		return
 	}

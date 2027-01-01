@@ -141,6 +141,46 @@
       h1 { font-size: 1.45rem; }
       .count { font-size: 2rem; }
     }
+
+    /* dashboard */
+    .grid { display: grid; gap: 12px; grid-template-columns: repeat(2, 1fr); }
+    @media (min-width: 680px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+    .tile { background: var(--card-2); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: grid; gap: 4px; align-content: start; }
+    .tile .k { color: var(--muted); font-size: 0.9rem; font-weight: 600; }
+    .tile .v { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .tile .v.sm { font-size: 1.1rem; }
+    .dash-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .big-cta { background: var(--cta); color: var(--cta-ink); font-weight: 700; border: 0; min-height: 52px; border-radius: 14px; padding: 0 22px; font-size: 1.05rem; flex: none; }
+    .big-cta:hover { background: #fb923c; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 0.85rem; width: fit-content; }
+    .pill.ok { background: #052e16; color: var(--ok); }
+    .pill.bad { background: #2a1212; color: var(--bad); }
+    .pill.info { background: #0b1b33; color: var(--info); }
+    .pill.warn { background: #2a2008; color: var(--warn); }
+    .tag { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; margin-inline-start: 6px; }
+    .tag.iran { background: #0b2a16; color: #86efac; border: 1px solid #166534; }
+    .tag.abroad { background: #0b1b33; color: var(--info); border: 1px solid #35507a; }
+
+    /* modal + wizard */
+    .modal { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: rgba(4,6,10,0.72); backdrop-filter: blur(4px); }
+    .modal-card { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; display: grid; gap: 14px; }
+    .modal-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .steps-dots { display: flex; gap: 6px; }
+    .dot { width: 26px; height: 4px; border-radius: 999px; background: var(--line); }
+    .dot.on { background: var(--primary); }
+    .dot.done { background: var(--ok); }
+    .choice { display: grid; gap: 10px; }
+    .choice button { text-align: start; border: 1px solid var(--line); background: var(--card-2); border-radius: 14px; padding: 14px 16px; display: grid; gap: 4px; min-height: 0; }
+    .choice button:hover { border-color: #35507a; }
+    .choice button[aria-pressed="true"] { border-color: var(--primary); background: #16233a; }
+    .choice .t { font-weight: 700; font-size: 1.05rem; }
+    .choice .d { color: var(--muted); font-size: 0.92rem; }
+    .wiz-nav { display: flex; justify-content: space-between; gap: 8px; }
+    .seg { display: flex; gap: 8px; flex-wrap: wrap; }
+    .seg button { border: 1px solid var(--line); background: var(--card-2); border-radius: 10px; min-height: 42px; padding: 0 14px; color: var(--text); }
+    .seg button[aria-pressed="true"] { border-color: var(--primary); background: #16233a; color: var(--text); }
+    .wiz-done { display: grid; gap: 10px; text-align: center; padding: 8px 0; }
+    .big-num { font-size: 2.4rem; font-weight: 700; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
@@ -174,7 +214,9 @@
           <button id="logout" class="ghost icon-btn" type="button">خروج</button>
         </div>
         <nav class="nav" aria-label="بخش‌ها">
-          <button class="tab" type="button" data-view="locations" aria-selected="true">لوکیشن‌ها</button>
+          <button class="tab" type="button" data-view="dashboard" aria-selected="true">داشبورد</button>
+          <button id="open-wizard" class="tab" type="button">+ ساخت تانل</button>
+          <button class="tab" type="button" data-view="locations" aria-selected="false">لوکیشن‌ها</button>
           <button class="tab" type="button" data-view="tunnels" aria-selected="false">تونل‌ها</button>
           <button class="tab" type="button" data-view="proxies" aria-selected="false">پروکسی‌ها</button>
           <button class="tab" type="button" data-view="simple" aria-selected="false">تست ساده</button>
@@ -184,6 +226,23 @@
       </div>
     </header>
     <main class="wrap">
+      <section id="view-dashboard" class="stack">
+        <div class="card stack">
+          <div class="dash-head">
+            <div class="stack" style="gap:4px">
+              <h2>داشبورد</h2>
+              <p class="muted" id="dash-sub">وضعیت این سرور</p>
+            </div>
+            <button id="dash-wizard" class="big-cta" type="button">+ ساخت تانل</button>
+          </div>
+          <div class="grid" id="dash-grid"></div>
+        </div>
+        <div class="card stack">
+          <h2>پروکسی‌های فعال</h2>
+          <div id="dash-proxies" class="stack"></div>
+        </div>
+      </section>
+
       <section id="view-simple" class="stack" hidden>
         <div class="card stack">
           <h2>تست ساده</h2>
@@ -229,7 +288,11 @@
           </label>
           <label>لیست آی‌پی
             <textarea id="list-ips" class="ltr" spellcheck="false" placeholder="192.0.2.10&#10;2.146.32.8-2.146.32.23&#10;37.98.1.0/24"></textarea>
-            <span id="list-count" class="hint">۰ خط</span>
+            <div class="actions">
+              <button id="list-iran" class="ghost" type="button">بارگذاری لیست ایران</button>
+              <span id="list-count" class="hint">۰ خط</span>
+            </div>
+            <span id="list-iran-note" class="hint" hidden></span>
           </label>
           <label>مهلت (ثانیه)
             <input id="list-timeout" class="ltr" type="number" min="15" max="1800" value="180" inputmode="numeric">
@@ -245,7 +308,7 @@
         <section id="list-result" class="card stack" aria-live="polite"></section>
       </section>
 
-      <section id="view-locations" class="stack">
+      <section id="view-locations" class="stack" hidden>
         <div class="card stack">
           <h2>لوکیشن‌ها</h2>
           <p class="muted lead">هر لوکیشن یک سرور مقصد است. بعد از تست، تونل را با آی‌پی اسپوفی که باز مانده به این مقصد وصل می‌کنید و برایش یک پروکسی با پورت جدا می‌سازید.</p>
@@ -255,6 +318,13 @@
             </label>
             <label>آی‌پی واقعی سرور
               <input id="location-ip" class="ltr" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" required placeholder="203.0.113.10">
+            </label>
+            <label>نوع سرور
+              <select id="location-role">
+                <option value="abroad">سرور خارج (مقصد)</option>
+                <option value="iran">سرور ایران</option>
+                <option value="">بدون تگ</option>
+              </select>
             </label>
             <p id="location-error" class="alert" hidden></p>
             <div class="actions"><button class="cta" type="submit">افزودن لوکیشن</button></div>
@@ -354,6 +424,17 @@
         </form>
       </section>
     </main>
+
+    <div id="wizard" class="modal" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="ساخت تانل">
+        <div class="modal-top">
+          <div class="steps-dots" id="wiz-dots"></div>
+          <button id="wiz-close" class="ghost" type="button">بستن</button>
+        </div>
+        <div id="wiz-body" class="stack"></div>
+        <p id="wiz-error" class="alert" hidden></p>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -370,7 +451,7 @@
       "": "آماده"
     };
     const ROW = { passed: "باز", rewritten: "عوض شد", missing: "نرسید", pending: "منتظر" };
-    const state = { view: "locations", simpleRole: "sender", listRole: "sender", timer: 0, fleetTimer: 0, last: null, fleet: null, fleetSig: "", suggestDst: "" };
+    const state = { view: "dashboard", simpleRole: "sender", listRole: "sender", timer: 0, fleetTimer: 0, last: null, fleet: null, fleetSig: "", suggestDst: "", bw: null, bwRate: 0 };
 
     function api(path, opts) {
       opts = opts || {};
@@ -399,6 +480,7 @@
     function showApp() {
       document.getElementById("login-screen").hidden = true;
       document.getElementById("app").hidden = false;
+      showView("dashboard");
       startFleet();
     }
 
@@ -433,14 +515,14 @@
       showLogin();
     });
 
-    const views = ["locations", "tunnels", "proxies", "simple", "list", "password"];
+    const views = ["dashboard", "locations", "tunnels", "proxies", "simple", "list", "password"];
     function showView(name) {
       state.view = name;
       document.querySelectorAll(".nav .tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.view === name)));
       views.forEach((v) => { document.getElementById("view-" + v).hidden = v !== name; });
     }
     document.querySelectorAll(".nav .tab").forEach((btn) => {
-      btn.addEventListener("click", () => showView(btn.dataset.view));
+      btn.addEventListener("click", () => { if (btn.dataset.view) showView(btn.dataset.view); });
     });
 
     function bindRoles(group, key) {
@@ -740,6 +822,15 @@
     }
     function loadFleet() {
       return api("/api/fleet").then((data) => {
+        const now = Date.now();
+        const total = data.bytes_total || 0;
+        if (state.bw && total >= state.bw.bytes && now > state.bw.t) {
+          const rate = (total - state.bw.bytes) * 1000 / (now - state.bw.t);
+          state.bwRate = state.bwRate ? (state.bwRate * 0.5 + rate * 0.5) : rate;
+        } else if (state.bw && total < state.bw.bytes) {
+          state.bwRate = 0;
+        }
+        state.bw = { bytes: total, t: now };
         state.fleet = data;
         paintFleet();
       }).catch(() => {});
@@ -809,6 +900,7 @@
       const data = state.fleet;
       if (!data) return;
       fillFormsOnce();
+      paintDashboard(data);
       const platform = data.spoof_ready ? "" : (data.spoof_error || "");
       ["tunnel-platform", "proxy-platform"].forEach((id) => {
         const el = document.getElementById(id);
@@ -842,6 +934,13 @@
       }
       (data.locations || []).forEach((loc) => {
         const row = entry(loc.name, [{ text: loc.ip, cls: "url", ltr: true }]);
+        if (loc.role) {
+          const tag = document.createElement("span");
+          tag.className = "tag " + (loc.role === "iran" ? "iran" : "abroad");
+          tag.textContent = loc.role === "iran" ? "ایران" : "خارج";
+          const strong = row.box.querySelector("strong");
+          if (strong) strong.appendChild(tag);
+        }
         row.actions.appendChild(actionButton("حذف", "ghost", () => removeItem("/api/locations/delete", loc.id, "location-error")));
         locations.appendChild(row.box);
       });
@@ -905,7 +1004,8 @@
       try {
         state.fleet = await api("/api/locations", { method: "POST", body: {
           name: document.getElementById("location-name").value.trim(),
-          ip: document.getElementById("location-ip").value.trim()
+          ip: document.getElementById("location-ip").value.trim(),
+          role: document.getElementById("location-role").value
         }});
         state.fleetSig = "";
         ev.target.reset();
@@ -1010,6 +1110,430 @@
         }
       });
     });
+
+    // ---- dashboard ----
+    function fmtBytes(n) {
+      n = Number(n) || 0;
+      if (n < 1024) return Math.round(n) + " B";
+      const u = ["KB", "MB", "GB", "TB"]; let i = -1;
+      do { n /= 1024; i++; } while (n >= 1024 && i < u.length - 1);
+      return (n >= 10 ? n.toFixed(0) : n.toFixed(1)) + " " + u[i];
+    }
+    function fmtRate(bytesPerSec) {
+      let bits = (Number(bytesPerSec) || 0) * 8;
+      if (bits < 1000) return Math.round(bits) + " b/s";
+      const u = ["Kb/s", "Mb/s", "Gb/s"]; let i = 0; bits /= 1000;
+      while (bits >= 1000 && i < u.length - 1) { bits /= 1000; i++; }
+      return (bits >= 10 ? bits.toFixed(0) : bits.toFixed(1)) + " " + u[i];
+    }
+    function dashTile(k, v, sm, ltr) {
+      const box = document.createElement("div"); box.className = "tile";
+      const kk = document.createElement("div"); kk.className = "k"; kk.textContent = k;
+      const vv = document.createElement("div"); vv.className = "v" + (sm ? " sm" : "");
+      if (ltr) { vv.dir = "ltr"; vv.style.textAlign = "right"; }
+      if (v instanceof Node) vv.appendChild(v); else vv.textContent = v;
+      box.append(kk, vv); return box;
+    }
+    function dashPill(text, cls) { const s = document.createElement("span"); s.className = "pill " + cls; s.textContent = text; return s; }
+    function paintDashboard(data) {
+      const grid = document.getElementById("dash-grid");
+      if (!grid) return;
+      const accept = data.accept || {};
+      const proxies = data.proxies || [];
+      const running = proxies.filter((p) => p.running);
+      const clients = running.reduce((a, p) => a + (p.clients || 0), 0);
+      grid.replaceChildren();
+      grid.appendChild(dashTile("نوع هسته", data.core === "xdp" ? "پرسرعت (XDP)" : "کلاسیک (ICMP)", true));
+      grid.appendChild(dashTile("اسپوف", dashPill(data.spoof_ready ? "آماده" : "مشکل", data.spoof_ready ? "ok" : "bad"), true));
+      grid.appendChild(dashTile("پذیرش", dashPill(accept.listening ? "گوش می‌دهد" : (accept.enabled ? "ذخیره‌شده" : "خاموش"), accept.listening ? "ok" : (accept.enabled ? "warn" : "info")), true));
+      grid.appendChild(dashTile("پهنای باند", fmtRate(state.bwRate)));
+      grid.appendChild(dashTile("ترافیک عبوری", fmtBytes(data.bytes_total)));
+      grid.appendChild(dashTile("اتصال فعال", String(clients)));
+      grid.appendChild(dashTile("پروکسی فعال", running.length + " / " + proxies.length, true, true));
+      grid.appendChild(dashTile("لوکیشن", String((data.locations || []).length), true));
+      grid.appendChild(dashTile("تونل", String((data.tunnels || []).length), true));
+      const sub = document.getElementById("dash-sub");
+      if (sub) sub.textContent = data.spoof_ready
+        ? ("اسپوف آماده است — هسته‌ی فعال: " + (data.core === "xdp" ? "پرسرعت" : "کلاسیک") + ".")
+        : (data.spoof_error || "اسپوف در این محیط آماده نیست (لینوکس با دسترسی root لازم است).");
+      const list = document.getElementById("dash-proxies");
+      list.replaceChildren();
+      if (!running.length) {
+        const p = document.createElement("p"); p.className = "muted";
+        p.textContent = "پروکسی فعالی نیست. با دکمه‌ی «ساخت تانل» یکی بسازید.";
+        list.appendChild(p);
+        return;
+      }
+      running.forEach((item) => {
+        const row = entry(item.name, [
+          { text: (item.location_name || "لوکیشن") + " / " + (item.tunnel_name || "تونل") },
+          { text: item.url, cls: "url", ltr: true },
+          { text: (item.clients || 0) + " اتصال · " + fmtBytes(item.bytes) + " عبوری", cls: "muted" }
+        ]);
+        row.actions.appendChild(actionButton("کپی آدرس", "ghost", async () => { try { await navigator.clipboard.writeText(item.url); } catch (e) {} }));
+        list.appendChild(row.box);
+      });
+    }
+
+    // ---- Iran IP preset ----
+    document.getElementById("list-iran").addEventListener("click", async () => {
+      const btn = document.getElementById("list-iran");
+      const note = document.getElementById("list-iran-note");
+      btn.disabled = true;
+      try {
+        const res = await fetch("/iran-white.txt", { credentials: "same-origin" });
+        if (!res.ok) throw new Error();
+        const text = await res.text();
+        const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && l[0] !== "#");
+        const ta = document.getElementById("list-ips");
+        ta.value = lines.join("\n");
+        ta.dispatchEvent(new Event("input"));
+        note.hidden = false; note.textContent = lines.length + " بازه/آی‌پی ایران بارگذاری شد.";
+      } catch (e) {
+        note.hidden = false; note.textContent = "بارگذاری لیست ایران ممکن نشد.";
+      } finally { btn.disabled = false; }
+    });
+
+    // ---- create-tunnel wizard ----
+    const wiz = { step: 1, role: "", locId: "", locIp: "", locName: "", newLoc: false, spoof: "", key: "", port: 0, testType: "simple", testTimer: 0, started: false, doneUrl: "", doneKey: "", aspoof: null, akey: null, code: "", recvState: "idle", waitTimer: 0 };
+    function wizMakeCode(key, spoof) {
+      try { return "neospoof1:" + btoa(unescape(encodeURIComponent(JSON.stringify({ v: 1, k: key, s: spoof || "" })))); } catch (e) { return ""; }
+    }
+    function wizParseCode(text) {
+      text = (text || "").trim();
+      const i = text.indexOf("neospoof1:");
+      if (i >= 0) text = text.slice(i + 10).trim();
+      try {
+        const obj = JSON.parse(decodeURIComponent(escape(atob(text))));
+        if (obj && obj.k) return { key: String(obj.k), spoof: obj.s ? String(obj.s) : "" };
+      } catch (e) {}
+      if (/^[A-Za-z0-9._-]{8,}$/.test(text)) return { key: text, spoof: "" };
+      return null;
+    }
+    function we(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function openWizard() {
+      wizStopTest(); wizStopWait();
+      wiz.step = 1; wiz.role = ""; wiz.locId = ""; wiz.locIp = ""; wiz.locName = ""; wiz.newLoc = false;
+      wiz.spoof = ""; wiz.key = ""; wiz.port = (state.fleet && state.fleet.next_port) || 1080;
+      wiz.testType = "simple"; wiz.started = false; wiz.doneUrl = ""; wiz.doneKey = ""; wiz.aspoof = null; wiz.akey = null;
+      wiz.code = ""; wiz.recvState = "idle";
+      document.getElementById("wizard").hidden = false;
+      renderWiz();
+    }
+    function closeWizard() {
+      wizStopTest(); wizStopWait();
+      if (wiz.started) { api("/api/test/stop", { method: "POST", body: {} }).catch(() => {}); wiz.started = false; }
+      document.getElementById("wizard").hidden = true;
+      loadFleet();
+    }
+    document.getElementById("open-wizard").addEventListener("click", openWizard);
+    document.getElementById("dash-wizard").addEventListener("click", openWizard);
+    document.getElementById("wiz-close").addEventListener("click", closeWizard);
+    document.getElementById("wizard").addEventListener("click", (ev) => { if (ev.target.id === "wizard") closeWizard(); });
+
+    function wizErr(msg) { setError("wiz-error", msg || ""); }
+    function wizSteps() { return wiz.role === "abroad" ? 3 : 4; }
+    function wizDots() {
+      const dots = document.getElementById("wiz-dots");
+      dots.replaceChildren();
+      const total = wizSteps();
+      for (let i = 1; i <= total; i++) {
+        dots.appendChild(we("span", "dot" + (i === wiz.step ? " on" : (i < wiz.step ? " done" : ""))));
+      }
+    }
+    function wizNav(backFn, nextLabel, nextFn, ghost) {
+      const row = we("div", "wiz-nav");
+      const back = we("button", "ghost", "قبلی"); back.type = "button";
+      if (backFn) back.addEventListener("click", backFn); else back.disabled = true;
+      row.appendChild(back);
+      if (nextLabel) {
+        const next = we("button", ghost ? "ghost" : "cta", nextLabel); next.type = "button"; next.style.width = "auto";
+        next.addEventListener("click", nextFn);
+        row.appendChild(next);
+      } else { row.appendChild(we("span")); }
+      return row;
+    }
+    function renderWiz() {
+      wizErr(""); wizDots();
+      const body = document.getElementById("wiz-body");
+      body.replaceChildren();
+      if (wiz.step === 1) return wizRole(body);
+      if (wiz.role === "iran") {
+        if (wiz.step === 2) return wizForeign(body);
+        if (wiz.step === 3) return wizTest(body);
+        if (wiz.step === 4) return wizCreateForm(body);
+        return wizDone(body);
+      }
+      if (wiz.step === 2) return wizAbroadInfo(body);
+      return wizAbroadReceive(body);
+    }
+    function wizRole(body) {
+      body.appendChild(we("h2", null, "این سرور کدام است؟"));
+      body.appendChild(we("p", "muted", "نقش این دستگاه را انتخاب کنید. روی سرور دیگر، نقش مقابل را بزنید."));
+      const choice = we("div", "choice");
+      [["iran", "سرور ایران", "اینجا پروکسی ساکس ساخته می‌شود و از اینجا به مقصد می‌فرستد."],
+       ["abroad", "سرور خارج", "این سرور مقصد است؛ بسته‌های اسپوف را می‌پذیرد و پاسخ می‌دهد."]].forEach((c) => {
+        const b = we("button"); b.type = "button"; b.setAttribute("aria-pressed", String(wiz.role === c[0]));
+        b.appendChild(we("span", "t", c[1])); b.appendChild(we("span", "d", c[2]));
+        b.addEventListener("click", () => { wiz.role = c[0]; wiz.step = 2; renderWiz(); });
+        choice.appendChild(b);
+      });
+      body.appendChild(choice);
+      body.appendChild(wizNav(null, null, null));
+    }
+    function wizForeign(body) {
+      body.appendChild(we("h2", null, "سرور خارج (مقصد)"));
+      body.appendChild(we("p", "muted", "سرور مقصد را از لیست انتخاب کنید یا یک سرور جدید اضافه کنید."));
+      const choice = we("div", "choice");
+      ((state.fleet && state.fleet.locations) || []).forEach((loc) => {
+        const b = we("button"); b.type = "button"; b.setAttribute("aria-pressed", String(!wiz.newLoc && wiz.locId === loc.id));
+        const t = we("span", "t", loc.name);
+        if (loc.role) t.appendChild(we("span", "tag " + (loc.role === "iran" ? "iran" : "abroad"), loc.role === "iran" ? "ایران" : "خارج"));
+        b.appendChild(t); b.appendChild(we("span", "d", loc.ip));
+        b.addEventListener("click", () => { wiz.newLoc = false; wiz.locId = loc.id; wiz.locIp = loc.ip; wiz.locName = loc.name; renderWiz(); });
+        choice.appendChild(b);
+      });
+      const add = we("button"); add.type = "button"; add.setAttribute("aria-pressed", String(wiz.newLoc));
+      add.appendChild(we("span", "t", "+ سرور جدید")); add.appendChild(we("span", "d", "نام و آی‌پی واقعی سرور خارج را وارد کنید."));
+      add.addEventListener("click", () => { wiz.newLoc = true; wiz.locId = ""; renderWiz(); });
+      choice.appendChild(add);
+      body.appendChild(choice);
+      if (wiz.newLoc) {
+        const nL = we("label", null, "نام"); const nI = we("input"); nI.id = "wiz-loc-name"; nI.type = "text"; nI.value = wiz.locName || ""; nI.placeholder = "مثلاً فرانکفورت"; nL.appendChild(nI);
+        const iL = we("label", null, "آی‌پی واقعی سرور خارج"); const iI = we("input"); iI.id = "wiz-loc-ip"; iI.className = "ltr"; iI.type = "text"; iI.value = wiz.locIp || ""; iI.placeholder = "203.0.113.10"; iL.appendChild(iI);
+        body.append(nL, iL);
+      }
+      body.appendChild(wizNav(() => { wiz.step = 1; renderWiz(); }, "بعدی", wizForeignNext));
+    }
+    async function wizForeignNext() {
+      if (wiz.newLoc) {
+        const name = (document.getElementById("wiz-loc-name").value || "").trim();
+        const ip = (document.getElementById("wiz-loc-ip").value || "").trim();
+        if (!name || !ip) { wizErr("نام و آی‌پی سرور خارج را وارد کنید."); return; }
+        try {
+          const prev = new Set(((state.fleet && state.fleet.locations) || []).map((l) => l.id));
+          const data = await api("/api/locations", { method: "POST", body: { name: name, ip: ip, role: "abroad" } });
+          state.fleet = data; state.fleetSig = "";
+          const found = (data.locations || []).find((l) => !prev.has(l.id));
+          if (!found) { wizErr("سرور اضافه شد؛ از لیست انتخابش کنید."); wiz.newLoc = false; renderWiz(); return; }
+          wiz.locId = found.id; wiz.locIp = found.ip; wiz.locName = found.name; wiz.newLoc = false;
+        } catch (err) { wizErr(err.message); return; }
+      }
+      if (!wiz.locId) { wizErr("یک سرور مقصد انتخاب یا اضافه کنید."); return; }
+      wiz.step = 3; renderWiz();
+    }
+    function wizTest(body) {
+      body.appendChild(we("h2", null, "تست اسپوف"));
+      body.appendChild(we("p", "muted", "مقصد: " + (wiz.locIp || "—") + ". نوع تست را انتخاب و اجرا کنید، یا از این مرحله رد شوید."));
+      const seg = we("div", "seg");
+      [["simple", "تست ساده"], ["real", "تست واقعی (لیست ایران)"]].forEach((t) => {
+        const b = we("button", null, t[1]); b.type = "button"; b.setAttribute("aria-pressed", String(wiz.testType === t[0]));
+        b.addEventListener("click", () => { wiz.testType = t[0]; renderWiz(); });
+        seg.appendChild(b);
+      });
+      body.appendChild(seg);
+      body.appendChild(we("p", "hint", wiz.testType === "simple"
+        ? "هشت بسته با سورس 192.0.2.1 می‌فرستد تا ببیند اسپوف باز است."
+        : "با لیست آی‌پی‌های ایران می‌فرستد؛ سرور خارج باید هم‌زمان در حالت گیرنده باشد تا نتیجه‌ی هر آی‌پی بیاید."));
+      const acts = we("div", "actions");
+      const run = we("button", "cta", wiz.started ? "در حال اجرا…" : "اجرای تست"); run.type = "button"; run.style.width = "auto"; run.disabled = wiz.started;
+      run.addEventListener("click", wizRunTest);
+      const skip = we("button", "ghost", "رد کردن تست"); skip.type = "button";
+      skip.addEventListener("click", () => { wizStopTest(); wiz.step = 4; renderWiz(); });
+      acts.append(run, skip); body.appendChild(acts);
+      const res = we("div", "stack"); res.id = "wiz-test-result"; body.appendChild(res);
+      body.appendChild(wizNav(() => { wizStopTest(); wiz.step = 2; renderWiz(); }, "بعدی", () => { wizStopTest(); wiz.step = 4; renderWiz(); }, true));
+      if (state.last) wizDrawTest(state.last);
+    }
+    async function wizRunTest() {
+      wizErr("");
+      const b = { mode: wiz.testType === "real" ? "list" : "simple", role: "sender", dst: wiz.locIp, ips: "", timeout: 0 };
+      if (wiz.testType === "real") {
+        try {
+          const res = await fetch("/iran-white.txt", { credentials: "same-origin" });
+          const text = await res.text();
+          b.ips = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && l[0] !== "#").join("\n");
+        } catch (e) { wizErr("لیست ایران بارگذاری نشد."); return; }
+      }
+      try {
+        state.last = await api("/api/test/start", { method: "POST", body: b });
+        wiz.started = true; renderWiz(); wizStartPoll();
+      } catch (err) { wizErr(err.message); }
+    }
+    function wizStartPoll() { if (wiz.testTimer) return; wiz.testTimer = setInterval(wizPollTest, 1000); wizPollTest(); }
+    function wizStopTest() { if (wiz.testTimer) { clearInterval(wiz.testTimer); wiz.testTimer = 0; } }
+    async function wizPollTest() {
+      let s;
+      try { s = await api("/api/test"); } catch (e) { wizStopTest(); return; }
+      state.last = s;
+      if (s.phase !== "running" && wiz.started) { wiz.started = false; wizStopTest(); renderWiz(); return; }
+      wizDrawTest(s);
+    }
+    function wizDrawTest(s) {
+      const box = document.getElementById("wiz-test-result");
+      if (!box) return;
+      box.replaceChildren();
+      if (!s || s.phase === "idle") return;
+      const head = we("div", "verdict");
+      const cnt = we("div", "count", s.role === "sender" ? (s.sent + " / " + s.total) : String(s.packet_count || 0));
+      cnt.dir = "ltr"; head.appendChild(cnt);
+      const badge = we("div", "badge v-" + (s.verdict || "")); badge.textContent = VERDICT[s.verdict] || VERDICT[""];
+      head.appendChild(badge);
+      if (s.detail || s.error) head.appendChild(we("p", "muted", s.detail || s.error));
+      box.appendChild(head);
+      const passed = (s.rows || []).filter((r) => r.status === "passed");
+      if (passed.length) {
+        box.appendChild(we("p", "hint", "آی‌پی‌هایی که باز ماندند — یکی را برای تونل انتخاب کنید:"));
+        const acts = we("div", "actions");
+        passed.slice(0, 8).forEach((r) => {
+          const b = we("button", "primary", "استفاده از " + r.ip); b.type = "button"; b.style.width = "auto";
+          b.addEventListener("click", () => { wiz.spoof = r.ip; wizStopTest(); wiz.step = 4; renderWiz(); });
+          acts.appendChild(b);
+        });
+        box.appendChild(acts);
+      }
+    }
+    function wizCreateForm(body) {
+      body.appendChild(we("h2", null, "ساخت تونل و پروکسی"));
+      body.appendChild(we("p", "muted", "مقصد: " + wiz.locName + " (" + wiz.locIp + ")"));
+      const nL = we("label", null, "نام تونل و پروکسی"); const nI = we("input"); nI.id = "wiz-name"; nI.type = "text"; nI.value = wiz.locName ? ("مسیر " + wiz.locName) : "مسیر اصلی"; nL.appendChild(nI); body.appendChild(nL);
+      const sL = we("label", null, "آی‌پی اسپوف"); const sI = we("input"); sI.id = "wiz-spoof"; sI.className = "ltr"; sI.type = "text"; sI.value = wiz.spoof || "192.0.2.10"; sI.placeholder = "192.0.2.10"; sL.appendChild(sI); sL.appendChild(we("span", "hint", "همان آی‌پی که در تست باز ماند.")); body.appendChild(sL);
+      const kL = we("label", null, "کلید (اختیاری)"); const kI = we("input"); kI.id = "wiz-key"; kI.className = "ltr"; kI.type = "text"; kI.value = wiz.key || ""; kI.placeholder = "خالی = کلید پذیرش همین دستگاه"; kL.appendChild(kI); body.appendChild(kL);
+      const pL = we("label", null, "پورت پروکسی ساکس"); const pI = we("input"); pI.id = "wiz-port"; pI.className = "ltr"; pI.type = "number"; pI.min = "1024"; pI.max = "65535"; pI.value = String(wiz.port || 1080); pL.appendChild(pI); body.appendChild(pL);
+      body.appendChild(wizNav(() => { wiz.step = 3; renderWiz(); }, "ساخت و پایان", wizCreate));
+    }
+    async function wizCreate() {
+      const name = (document.getElementById("wiz-name").value || "").trim();
+      const spoof = (document.getElementById("wiz-spoof").value || "").trim();
+      const key = (document.getElementById("wiz-key").value || "").trim();
+      const port = Number(document.getElementById("wiz-port").value);
+      if (!name || !spoof || !port) { wizErr("نام، آی‌پی اسپوف و پورت لازم است."); return; }
+      wiz.spoof = spoof;
+      wizErr("");
+      try {
+        const prevT = new Set(((state.fleet && state.fleet.tunnels) || []).map((t) => t.id));
+        let data = await api("/api/tunnels", { method: "POST", body: { name: name, location_id: wiz.locId, spoof_ip: spoof, key: key } });
+        state.fleet = data; state.fleetSig = "";
+        const tun = (data.tunnels || []).find((t) => !prevT.has(t.id));
+        if (!tun) { wizErr("تونل ساخته شد ولی پیدا نشد."); return; }
+        wiz.doneKey = tun.key || "";
+        const prevP = new Set((data.proxies || []).map((p) => p.id));
+        data = await api("/api/proxies", { method: "POST", body: { name: name, tunnel_id: tun.id, port: port } });
+        state.fleet = data; state.fleetSig = "";
+        const prx = (data.proxies || []).find((p) => !prevP.has(p.id));
+        wiz.doneUrl = prx ? prx.url : "";
+        if (prx) {
+          try { data = await api("/api/proxies/start", { method: "POST", body: { id: prx.id } }); state.fleet = data; state.fleetSig = ""; } catch (e) {}
+        }
+        wiz.step = 5; renderWiz();
+      } catch (err) { wizErr(err.message); }
+    }
+    function wizGenKey() {
+      const a = new Uint8Array(16);
+      if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(a); else for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+      return Array.from(a).map((x) => x.toString(16).padStart(2, "0")).join("");
+    }
+    function wizAbroadInfo(body) {
+      body.appendChild(we("h2", null, "اتصال سرور خارج"));
+      body.appendChild(we("p", "muted", "کدِ اتصال را که سرور ایران در پایان ساختش داده این‌جا بچسبانید تا کلید خودکار پر شود، بعد آی‌پی اسپوف این سرور را بزنید."));
+      const accept = (state.fleet && state.fleet.accept) || {};
+      const cL = we("label", null, "کد اتصال از سرور ایران");
+      const cI = we("textarea"); cI.id = "wiz-code"; cI.className = "ltr"; cI.style.minHeight = "64px"; cI.placeholder = "neospoof1:…"; cI.value = wiz.code || ""; cL.appendChild(cI);
+      const note = we("span", "hint", ""); note.id = "wiz-code-note"; cL.appendChild(note);
+      body.appendChild(cL);
+      cI.addEventListener("input", () => {
+        const parsed = wizParseCode(cI.value);
+        const n = document.getElementById("wiz-code-note");
+        const k = document.getElementById("wiz-akey");
+        if (parsed) { if (k) k.value = parsed.key; n.textContent = "کد خوانده شد" + (parsed.spoof ? " — اسپوف سرور ایران: " + parsed.spoof : "") + "."; }
+        else if (cI.value.trim()) { n.textContent = "کد معتبر نیست."; }
+        else { n.textContent = ""; }
+      });
+      const sL = we("label", null, "آی‌پی اسپوف این سرور (خارج)"); const sI = we("input"); sI.id = "wiz-aspoof"; sI.className = "ltr"; sI.type = "text"; sI.value = wiz.aspoof != null ? wiz.aspoof : (accept.spoof_ip || ""); sI.placeholder = "192.0.2.20"; sL.appendChild(sI); body.appendChild(sL);
+      const kL = we("label", null, "کلید پذیرش"); const kI = we("input"); kI.id = "wiz-akey"; kI.className = "ltr"; kI.type = "text"; kI.value = wiz.akey != null ? wiz.akey : (accept.key || ""); kL.appendChild(kI); kL.appendChild(we("span", "hint", "از کد بالا پر می‌شود؛ اگر کد ندارید دستی بگذارید و روی سرور ایران هم همین را بزنید.")); body.appendChild(kL);
+      const acts = we("div", "actions"); const gen = we("button", "ghost", "کلید تصادفی"); gen.type = "button";
+      gen.addEventListener("click", () => { document.getElementById("wiz-akey").value = wizGenKey(); });
+      acts.appendChild(gen); body.appendChild(acts);
+      if (wiz.code) cI.dispatchEvent(new Event("input"));
+      body.appendChild(wizNav(() => { wiz.step = 1; renderWiz(); }, "بعدی", () => {
+        wiz.code = document.getElementById("wiz-code").value;
+        const sp = (document.getElementById("wiz-aspoof").value || "").trim();
+        const k = (document.getElementById("wiz-akey").value || "").trim();
+        if (!sp || !k) { wizErr("آی‌پی اسپوف این سرور و کلید لازم است (کد اتصال را بچسبانید یا کلید بگذارید)."); return; }
+        wiz.aspoof = sp; wiz.akey = k; wiz.recvState = "idle"; wiz.step = 3; renderWiz();
+      }));
+    }
+    function wizAbroadReceive(body) {
+      const accept = (state.fleet && state.fleet.accept) || {};
+      body.appendChild(we("h2", null, "دریافت"));
+      if (wiz.recvState === "live") {
+        const d = we("div", "wiz-done");
+        d.appendChild(we("div", "badge v-passed", "برقرار شد ✅"));
+        d.appendChild(we("p", "muted", "سرور ایران وصل شد و بسته‌ها دارند رد می‌شوند."));
+        d.appendChild(we("p", "hint", "اتصال‌های برقرارشده: " + (accept.peers || 0)));
+        body.appendChild(d);
+        body.appendChild(wizNav(null, "تمام", closeWizard));
+        return;
+      }
+      body.appendChild(we("p", "muted", "«دریافت» را بزنید تا پذیرش روشن شود و این سرور منتظر بماند. مودال باز می‌ماند تا سرور ایران وصل شود و «برقرار شد» بیاید."));
+      const info = we("div", "stack");
+      info.appendChild(we("p", "hint", "اسپوف این سرور: " + wiz.aspoof));
+      info.appendChild(we("p", "hint", "کلید: " + wiz.akey));
+      body.appendChild(info);
+      if (wiz.recvState === "waiting") {
+        const w = we("div", "wiz-done");
+        w.appendChild(we("div", "badge v-listening", "منتظر اولین اتصال از ایران…"));
+        if (accept.error) w.appendChild(we("p", "alert", accept.error));
+        else w.appendChild(we("p", "hint", accept.listening ? "پذیرش روشن است و گوش می‌دهد." : "در حال روشن‌شدن پذیرش…"));
+        body.appendChild(w);
+        const nav = wizNav(() => { wizStopWait(); wiz.recvState = "idle"; renderWiz(); }, null, null);
+        const back = nav.querySelector(".ghost"); if (back) back.textContent = "انصراف";
+        body.appendChild(nav);
+      } else {
+        body.appendChild(wizNav(() => { wiz.step = 2; renderWiz(); }, "دریافت", wizStartReceive));
+      }
+    }
+    async function wizStartReceive() {
+      wizErr("");
+      try {
+        state.fleet = await api("/api/accept", { method: "POST", body: { enabled: true, spoof_ip: wiz.aspoof, key: wiz.akey } });
+        state.fleetSig = ""; state.fleetReady = false;
+        wiz.recvState = "waiting"; renderWiz(); wizStartWait();
+      } catch (err) { wizErr(err.message); }
+    }
+    function wizStartWait() { if (wiz.waitTimer) return; wiz.waitTimer = setInterval(wizWaitTick, 1500); wizWaitTick(); }
+    function wizStopWait() { if (wiz.waitTimer) { clearInterval(wiz.waitTimer); wiz.waitTimer = 0; } }
+    async function wizWaitTick() {
+      let data;
+      try { data = await api("/api/fleet"); } catch (e) { return; }
+      state.fleet = data;
+      if (((data.accept || {}).peers || 0) > 0) { wiz.recvState = "live"; wizStopWait(); renderWiz(); return; }
+      if (wiz.recvState === "waiting") renderWiz();
+    }
+    function wizDone(body) {
+      body.appendChild(we("h2", null, "آماده است ✅"));
+      const d = we("div", "wiz-done");
+      if (wiz.role === "iran") {
+        d.appendChild(we("p", "muted", "تونل و پروکسی ساخته شد. آدرس ساکس:"));
+        d.appendChild(we("div", "url ltr", wiz.doneUrl || "—"));
+        const copy = we("button", "primary", "کپی آدرس ساکس"); copy.type = "button"; copy.style.width = "auto";
+        copy.addEventListener("click", async () => { try { await navigator.clipboard.writeText(wiz.doneUrl || ""); copy.textContent = "کپی شد"; } catch (e) {} });
+        d.appendChild(copy);
+        const code = wizMakeCode(wiz.doneKey, wiz.spoof);
+        if (code) {
+          d.appendChild(we("p", "hint", "کد اتصال برای سرور خارج — در ویزارد «خارج» این را paste کنید:"));
+          const codeBox = we("div", "url ltr", code); codeBox.style.wordBreak = "break-all"; codeBox.style.fontSize = "0.78rem"; d.appendChild(codeBox);
+          const cc = we("button", "ghost", "کپی کد اتصال"); cc.type = "button"; cc.style.width = "auto";
+          cc.addEventListener("click", async () => { try { await navigator.clipboard.writeText(code); cc.textContent = "کپی شد"; } catch (e) {} });
+          d.appendChild(cc);
+        }
+        d.appendChild(we("p", "hint", "آدرس ساکس را در 3x-ui یا هر کلاینت بگذارید. کد اتصال را به سرور خارج بدهید تا در ویزاردش «دریافت» بزند."));
+      } else {
+        d.appendChild(we("p", "muted", "پذیرش روی این سرور خارج روشن شد. بسته‌هایی که با این کلید برسند پاسخ می‌گیرند."));
+      }
+      body.appendChild(d);
+      body.appendChild(wizNav(null, "تمام", closeWizard));
+    }
 
     api("/api/me").then(() => { showApp(); return refresh(); }).catch(() => showLogin());
   </script>

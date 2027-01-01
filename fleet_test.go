@@ -35,11 +35,11 @@ func TestFleetProxiesAndGuards(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(f.Close)
-	loc, err := f.addLocation("فرانکفورت", "203.0.113.10")
+	loc, err := f.addLocation("فرانکفورت", "203.0.113.10", "abroad")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.addLocation("تکراری", "203.0.113.10"); err == nil {
+	if _, err := f.addLocation("تکراری", "203.0.113.10", "abroad"); err == nil {
 		t.Fatal("duplicate location accepted")
 	}
 	tun, err := f.addTunnel("اصلی", loc.ID, "192.0.2.10", "secret12")

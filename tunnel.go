@@ -10,6 +10,7 @@ import (
 	"net"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -55,7 +56,12 @@ type engine struct {
 	tcpDial   func(network, addr string) (net.Conn, error)
 	localIPFn func(net.IP) (net.IP, error)
 	core      string
+	accepted  atomic.Int64
 }
+
+// acceptedCount reports how many incoming tunnels this engine has established
+// as the accepting (abroad) side — used as the "connection is live" signal.
+func (e *engine) acceptedCount() int64 { return e.accepted.Load() }
 
 func newEngine(accept func() acceptSnap, core string) *engine {
 	ctx, cancel := context.WithCancel(context.Background())
@@ -269,6 +275,7 @@ func (e *engine) handleOpen(snap acceptSnap, id uint32, payload []byte) {
 		_ = tcp.Close()
 		c.shutdown(true)
 	}()
+	e.accepted.Add(1)
 	_ = e.send(snap.spoof.To4(), real, frameOK, id, 1, nil)
 }
 

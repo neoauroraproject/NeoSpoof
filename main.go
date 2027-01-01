@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-//go:embed web/index.html web/fonts/vazirmatn.woff2
+//go:embed web/index.html web/fonts/vazirmatn.woff2 web/iran-white.txt
 var webFS embed.FS
 
 type server struct {
@@ -98,6 +98,17 @@ func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.Header().Set("Content-Type", "font/woff2")
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		_, _ = w.Write(b)
+		return
+	}
+	if r.URL.Path == "/iran-white.txt" {
+		b, err := webFS.ReadFile("web/iran-white.txt")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("Cache-Control", "public, max-age=86400")
 		_, _ = w.Write(b)
 		return
